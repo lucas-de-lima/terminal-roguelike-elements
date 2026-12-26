@@ -6,6 +6,7 @@ import (
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 	"github.com/muesli/termenv"
 
 	"rogue-like/internal/jogo"
@@ -120,10 +121,11 @@ func TestAppClampDtEQuitLimpo(t *testing.T) {
 	agora := t0
 
 	app := NovaApp(ConfigApp{
-		FPS:       30,
-		Seed:      77,
-		TrueColor: true,
-		Agora:     func() time.Time { return agora },
+		FPS:               30,
+		Seed:              77,
+		TrueColor:         true,
+		IniciarExploracao: true,
+		Agora:             func() time.Time { return agora },
 	})
 	app.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 
@@ -154,10 +156,11 @@ func TestAppInputBufferIntegradoComCooldownETTL(t *testing.T) {
 	agora := t0
 
 	app := NovaApp(ConfigApp{
-		FPS:       30,
-		Seed:      42,
-		TrueColor: true,
-		Agora:     func() time.Time { return agora },
+		FPS:               30,
+		Seed:              42,
+		TrueColor:         true,
+		IniciarExploracao: true,
+		Agora:             func() time.Time { return agora },
 	})
 	app.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	// Inicializa ultimoTick.
@@ -224,5 +227,102 @@ func TestAppInputBufferIntegradoComCooldownETTL(t *testing.T) {
 	app.Update(MsgTick(agora))
 	if app.Motor().Jogador().X != posAntesTTL.X || app.Motor().Jogador().Y != posAntesTTL.Y {
 		t.Fatalf("input mais antigo que TTL (%v) deveria expirar sem mover o jogador", TTLInputPadrao)
+	}
+}
+
+func TestMenuNavegacaoCompletaEFreezeSimulacaoComShimmerAtivo(t *testing.T) {
+	t0 := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	agora := t0
+
+	app := NovaApp(ConfigApp{
+		FPS:       30,
+		Seed:      42,
+		TrueColor: true,
+		Agora:     func() time.Time { return agora },
+	})
+	app.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+
+	if app.Motor().Estado() != jogo.EstadoMenu {
+		t.Fatalf("app deveria iniciar em EstadoMenu, obtido %v", app.Motor().Estado())
+	}
+
+	// Em EstadoMenu, ticks devem animar o shimmer visual mas manter o mundo congelado.
+	viewT0 := app.View()
+	if !strings.Contains(viewT0, "Guerreiro") {
+		t.Fatalf("menu deveria exibir opcoes de classe")
+	}
+
+	app.Update(MsgTick(agora))
+	agora = agora.Add(100 * time.Millisecond)
+	app.Update(MsgTick(agora))
+	agora = agora.Add(100 * time.Millisecond)
+	app.Update(MsgTick(agora))
+	viewT1 := app.View()
+
+	if app.Motor().TempoSimulado() != 0 {
+		t.Fatalf("simulacao deveria permanecer congelada no menu, tempoSimulado=%v", app.Motor().TempoSimulado())
+	}
+	if viewT0 == viewT1 {
+		t.Fatalf("shimmer animado do cabecalho no menu deveria variar ao longo do tempo visual")
+	}
+
+	// Etapa 0 -> selecionar Mago (down 1x) e confirmar (Enter) -> Etapa 1 (Elementos).
+	app.Update(tea.KeyMsg{Type: tea.KeyDown})
+	app.Update(tea.KeyMsg{Type: tea.KeyEnter})
+
+	// Testar Esc voltando da etapa de Elemento para Classe e selecionar Ladino (down 1x -> Enter).
+	app.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	app.Update(tea.KeyMsg{Type: tea.KeyDown})
+	app.Update(tea.KeyMsg{Type: tea.KeyEnter})
+
+	// Etapa 1 -> selecionar Raio (down 2x a partir de Fogo: Vento -> Raio) e confirmar (Enter).
+	app.Update(tea.KeyMsg{Type: tea.KeyDown})
+	app.Update(tea.KeyMsg{Type: tea.KeyDown})
+	app.Update(tea.KeyMsg{Type: tea.KeyEnter})
+
+	if app.Motor().Estado() != jogo.EstadoExploracao {
+		t.Fatalf("apos confirmar classe e elemento deveria entrar em EstadoExploracao, obtido %v", app.Motor().Estado())
+	}
+	j := app.Motor().Jogador()
+	if j.Classe != jogo.ClasseLadino || j.Elemento != jogo.ElementoRaio {
+		t.Fatalf("esperado Ladino + Raio, obtido %v + %v", j.Classe, j.Elemento)
+	}
+}
+
+func TestMenuCabeEmViewportMinimo80x24ParaTodas15Combinacoes(t *testing.T) {
+	menu := NovoMenuCriacao()
+
+	for cIdx := 0; cIdx < 3; cIdx++ {
+		for eIdx := 0; eIdx < 5; eIdx++ {
+			menu.idxClasse = cIdx
+			menu.idxElemento = eIdx
+
+			for etapa := 0; etapa <= 1; etapa++ {
+				menu.etapa = etapa
+				saida := menu.Renderizar(LarguraMinima, AlturaMinima, 0.5)
+				linhas := strings.Split(saida, "\n")
+				if len(linhas) > AlturaMinima {
+					t.Fatalf("overflow vertical em 80x24 (classe=%d elem=%d etapa=%d): %d linhas > %d",
+						cIdx, eIdx, etapa, len(linhas), AlturaMinima)
+				}
+				for i, linha := range linhas {
+					if w := lipgloss.Width(linha); w > LarguraMinima {
+						t.Fatalf("overflow horizontal em 80x24 linha %d (classe=%d elem=%d etapa=%d): largura %d > %d (%q)",
+							i, cIdx, eIdx, etapa, w, LarguraMinima, linha)
+					}
+				}
+			}
+		}
+	}
+
+	// Testar navegacao lateral (right/d avanca para etapa 1; left/a volta para etapa 0).
+	menu = NovoMenuCriacao()
+	menu.ProcessarTecla(tea.KeyMsg{Type: tea.KeyRight})
+	if menu.etapa != 1 {
+		t.Fatalf("seta direita deveria avancar da etapa 0 para etapa 1")
+	}
+	menu.ProcessarTecla(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	if menu.etapa != 0 {
+		t.Fatalf("tecla 'a' deveria voltar da etapa 1 para etapa 0")
 	}
 }

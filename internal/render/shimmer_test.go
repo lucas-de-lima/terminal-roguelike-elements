@@ -24,6 +24,32 @@ func TestShimmerVariacaoTemporal24Bit(t *testing.T) {
 	}
 }
 
+func TestRenderizarTextoShimmerANSISanitizacaoENilGradiente(t *testing.T) {
+	// Gradiente nil nao pode causar panic e payloads OSC 52 / CSI devem ser bloqueados.
+	saida := RenderizarTextoShimmerANSI("\x1b]52;c;YWJj\x07\x1b[2JROGUELIKE", nil, 0.25)
+	if strings.Contains(saida, "\x1b]") || strings.Contains(saida, "\x07") || strings.Contains(saida, "\x1b[2J") {
+		t.Fatalf("payload ANSI/OSC vazou em RenderizarTextoShimmerANSI")
+	}
+	if !strings.HasSuffix(saida, "\x1b[0m") {
+		t.Fatalf("RenderizarTextoShimmerANSI deveria encerrar com reset \\x1b[0m")
+	}
+	if !strings.Contains(removerSGR(saida), "ROGUELIKE") {
+		t.Fatalf("texto legitimo deveria ser preservado")
+	}
+
+	// Todos os 5 elementos possuem gradiente e cor assinatura validos.
+	for _, eid := range jogo.TodosElementos() {
+		grad := ShimmerElemento(eid)
+		cor := grad.Amostrar(2, 1, 0.3, 0.8)
+		if cor == (RGB{}) {
+			t.Fatalf("ShimmerElemento(%v) retornou RGB zerado", eid)
+		}
+		if CorElemento(eid) == (RGB{}) {
+			t.Fatalf("CorElemento(%v) retornou RGB zerado", eid)
+		}
+	}
+}
+
 func TestIluminacaoFalloffRadialENevoa(t *testing.T) {
 	base := RGB{R: 200, G: 180, B: 160}
 	ambiente := RGB{R: 8, G: 10, B: 16}
