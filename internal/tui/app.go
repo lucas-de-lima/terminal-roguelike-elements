@@ -36,6 +36,7 @@ type App struct {
 	fps                 int
 	intervaloTick       time.Duration
 	ultimoTick          time.Time
+	tempoVisual         time.Duration
 	agora               func() time.Time
 	largura             int
 	altura              int
@@ -126,6 +127,9 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			dt = jogo.DtMaximo
 		}
 
+		// Relogio visual sempre avanca para manter shimmer vivo mesmo em telas pausadas.
+		a.tempoVisual += dt
+
 		if !a.viewportPequeno && !a.avisoTerminalLegado {
 			var acao jogo.Acao
 			if a.motor.Jogador().CooldownPasso <= dt {
@@ -151,7 +155,7 @@ func (a *App) View() string {
 	if a.avisoTerminalLegado {
 		return a.renderizarAvisoTerminalLegado()
 	}
-	return a.compositor.ComporFrame(a.motor, a.largura, a.altura, a.fps)
+	return a.compositor.ComporFrame(a.motor, a.largura, a.altura, a.fps, a.tempoVisual)
 }
 
 func (a *App) renderizarAvisoViewport() string {
