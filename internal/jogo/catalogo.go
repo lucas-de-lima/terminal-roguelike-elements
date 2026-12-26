@@ -283,7 +283,7 @@ func ObterElemento(id ElementoID) DefinicaoElemento {
 			Adjetivo:        "Ciclônico",
 			Efeito:          EfeitoRecuoRajada,
 			NomeEfeito:      "Rajada de Recuo",
-			DescricaoEfeito: "Empurra inimigos 1 célula e acelera o ritmo.",
+			DescricaoEfeito: "Empurra inimigos até 2 células e acelera o ritmo.",
 			ForteContra:     ElementoRaio,
 			FracoContra:     ElementoFogo,
 			BonusHP:         0,

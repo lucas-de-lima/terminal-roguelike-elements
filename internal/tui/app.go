@@ -146,7 +146,8 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 		if !a.viewportPequeno && !a.avisoTerminalLegado {
 			var acao jogo.Acao
-			if a.motor.Jogador().CooldownPasso <= dt {
+			tipoPendente := a.input.TipoPendente()
+			if tipoPendente != jogo.AcaoNenhuma && (!jogo.EhAcaoMovimento(tipoPendente) || a.motor.Jogador().CooldownPasso <= dt) {
 				acao = a.input.Consumir(a.agora())
 			}
 			a.motor.Avancar(dt, acao)

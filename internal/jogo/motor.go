@@ -44,6 +44,11 @@ const (
 	AcaoMoverSul
 	AcaoMoverLeste
 	AcaoMoverOeste
+	AcaoAtaqueBasico
+	AcaoHabilidade1
+	AcaoHabilidade2
+	AcaoHabilidade3
+	AcaoUsarPocao
 )
 
 // Acao encapsula uma acao discreta do jogador para o tick atual.
@@ -63,21 +68,29 @@ type ConfigRun struct {
 
 // Jogador representa o estado atual do personagem controlado pelo jogador.
 type Jogador struct {
-	X                 int
-	Y                 int
-	Direcao           Direcao
-	CooldownPasso     time.Duration
-	CooldownPassoBase time.Duration
-	Classe            ClasseID
-	Elemento          ElementoID
-	Titulo            string
-	HP                int
-	HPMax             int
-	Ataque            int
-	Defesa            int
-	Critico           float64
-	AtaqueBasico      Habilidade
-	Habilidades       [3]Habilidade
+	X                    int
+	Y                    int
+	Direcao              Direcao
+	CooldownPasso        time.Duration
+	CooldownPassoBase    time.Duration
+	CooldownAtaqueBasico time.Duration
+	CooldownHabilidades  [3]time.Duration
+	Classe               ClasseID
+	Elemento             ElementoID
+	Titulo               string
+	HP                   int
+	HPMax                int
+	Ataque               int
+	Defesa               int
+	Critico              float64
+	Pocoes               int
+	Escudo               int
+	TempoEscudo          time.Duration
+	TempoRegenAgua       time.Duration
+	TickRegenAgua        time.Duration
+	TimerPerigo          time.Duration
+	AtaqueBasico         Habilidade
+	Habilidades          [3]Habilidade
 }
 
 // Motor encapsula toda a simulacao headless deterministica de uma run.
@@ -91,6 +104,7 @@ type Motor struct {
 	alturaMapa    int
 	raioVisao     int
 	mapa          Mapa
+	inimigos      []Inimigo
 	jogador       Jogador
 	tempoSimulado time.Duration
 	passos        int
@@ -112,6 +126,7 @@ func NovaRun(cfg ConfigRun) *Motor {
 	ordem := SortearBiomas(rng)
 	mapa := GerarMapa(rng, ordem[0], 1, largura, altura)
 	mapa.AtualizarVisibilidade(mapa.SpawnX, mapa.SpawnY, RaioVisaoPadrao)
+	inimigos := GerarInimigosAndar(rng, &mapa, 1)
 
 	estadoInicial := EstadoExploracao
 	if cfg.IniciarNoMenu {
@@ -130,8 +145,9 @@ func NovaRun(cfg ConfigRun) *Motor {
 		alturaMapa:  altura,
 		raioVisao:   RaioVisaoPadrao,
 		mapa:        mapa,
+		inimigos:    inimigos,
 		jogador:     novoJogadorDeFicha(ficha, mapa.SpawnX, mapa.SpawnY),
-		eventosTick: make([]Evento, 0, 8),
+		eventosTick: make([]Evento, 0, 16),
 	}
 }
 
@@ -153,6 +169,7 @@ func novoJogadorDeFicha(ficha FichaCombinacao, x, y int) Jogador {
 		Ataque:            ficha.Ataque,
 		Defesa:            ficha.Defesa,
 		Critico:           ficha.Critico,
+		Pocoes:            PocoesIniciais,
 		AtaqueBasico:      ficha.AtaqueBasico,
 		Habilidades:       ficha.Habilidades,
 	}
@@ -174,6 +191,7 @@ func (m *Motor) AvancarAndar() bool {
 	m.andarAtual++
 	bioma := m.ordemBiomas[m.andarAtual-1]
 	m.mapa = GerarMapa(m.rng, bioma, m.andarAtual, m.larguraMapa, m.alturaMapa)
+	m.inimigos = GerarInimigosAndar(m.rng, &m.mapa, m.andarAtual)
 	m.jogador.X = m.mapa.SpawnX
 	m.jogador.Y = m.mapa.SpawnY
 	m.jogador.CooldownPasso = 0
@@ -205,9 +223,19 @@ func (m *Motor) Avancar(dt time.Duration, acao Acao) []Evento {
 		}
 	}
 
-	if acao.Tipo != AcaoNenhuma && m.jogador.CooldownPasso == 0 {
-		m.aplicarMovimento(acao.Tipo)
+	m.atualizarTimersJogador(dt)
+
+	if acao.Tipo != AcaoNenhuma {
+		if EhAcaoMovimento(acao.Tipo) {
+			if m.jogador.CooldownPasso == 0 {
+				m.aplicarMovimento(acao.Tipo)
+			}
+		} else {
+			m.executarAcaoCombate(acao.Tipo)
+		}
 	}
+
+	m.atualizarInimigos(dt)
 
 	return m.eventosTick
 }
@@ -234,7 +262,7 @@ func (m *Motor) aplicarMovimento(tipo TipoAcao) {
 	novoX := m.jogador.X + dx
 	novoY := m.jogador.Y + dy
 
-	if !m.mapa.Caminhavel(novoX, novoY) {
+	if !m.mapa.Caminhavel(novoX, novoY) || m.temInimigoVivoEm(novoX, novoY) {
 		m.eventosTick = append(m.eventosTick, Evento{
 			Tipo: EventoColisaoParede,
 			X:    novoX,
@@ -297,4 +325,14 @@ func (m *Motor) TempoSimulado() time.Duration {
 // Passos retorna a contagem de passos executados pelo jogador.
 func (m *Motor) Passos() int {
 	return m.passos
+}
+
+// Inimigos retorna o slice de inimigos do andar atual (leitura pelo render/testes).
+func (m *Motor) Inimigos() []Inimigo {
+	return m.inimigos
+}
+
+// DefinirInimigos substitui a lista de inimigos do andar (util em cenarios deterministicos).
+func (m *Motor) DefinirInimigos(lista []Inimigo) {
+	m.inimigos = lista
 }
