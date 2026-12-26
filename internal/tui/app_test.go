@@ -1,0 +1,228 @@
+package tui
+
+import (
+	"strings"
+	"testing"
+	"time"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/muesli/termenv"
+
+	"rogue-like/internal/jogo"
+)
+
+func TestNormalizarViewportEWindowSizeMsgBordas(t *testing.T) {
+	app := NovaApp(ConfigApp{FPS: 30, Seed: 42, TrueColor: true})
+
+	casosPequenos := []tea.WindowSizeMsg{
+		{Width: 0, Height: 0},
+		{Width: -1, Height: -1},
+		{Width: 79, Height: 23},
+		{Width: 80, Height: 23},
+		{Width: 79, Height: 24},
+	}
+
+	for _, msg := range casosPequenos {
+		m, _ := app.Update(msg)
+		a := m.(*App)
+		if !a.ViewportPequeno() {
+			t.Fatalf("WindowSizeMsg%+v deveria ativar guarda de viewport pequeno", msg)
+		}
+		view := a.View()
+		if !strings.Contains(view, "80x24") {
+			t.Fatalf("view de viewport pequeno deveria orientar minimo 80x24, obtido: %q", view)
+		}
+	}
+
+	// Clamp maximo 300x120 contra OOM/DoS (AC-SEC-02).
+	m, _ := app.Update(tea.WindowSizeMsg{Width: 10000, Height: 10000})
+	a := m.(*App)
+	if a.ViewportPequeno() {
+		t.Fatalf("WindowSizeMsg{10000,10000} nao deveria marcar viewport pequeno")
+	}
+	if a.LarguraAtual() != LarguraMaxima || a.AlturaAtual() != AlturaMaxima {
+		t.Fatalf("clamp esperado %dx%d, obtido %dx%d",
+			LarguraMaxima, AlturaMaxima, a.LarguraAtual(), a.AlturaAtual())
+	}
+}
+
+func TestDetectarTrueColorEAvisoTerminalLegado(t *testing.T) {
+	envVazio := func(string) string { return "" }
+
+	if !DetectarTrueColor(termenv.TrueColor, envVazio) {
+		t.Fatalf("perfil termenv.TrueColor deveria ser reconhecido como TrueColor")
+	}
+	if !DetectarTrueColor(termenv.ANSI256, func(k string) string {
+		if k == "COLORTERM" {
+			return "truecolor"
+		}
+		return ""
+	}) {
+		t.Fatalf("COLORTERM=truecolor deveria ser reconhecido como TrueColor")
+	}
+	if !DetectarTrueColor(termenv.ANSI256, func(k string) string {
+		if k == "WT_SESSION" {
+			return "abc-123"
+		}
+		return ""
+	}) {
+		t.Fatalf("WT_SESSION deveria ser reconhecido como TrueColor")
+	}
+	if DetectarTrueColor(termenv.ANSI256, envVazio) {
+		t.Fatalf("terminal ANSI256 sem variaveis TrueColor deveria retornar false")
+	}
+
+	// Em terminal legado, app exibe aviso amigavel e permite dispensar com Enter.
+	app := NovaApp(ConfigApp{FPS: 30, Seed: 1, TrueColor: false})
+	app.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	if !app.AvisoTerminalLegado() {
+		t.Fatalf("esperado aviso de terminal legado ativo")
+	}
+	if !strings.Contains(app.View(), "TrueColor") {
+		t.Fatalf("view deveria mencionar TrueColor no aviso legado")
+	}
+
+	app.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	if app.AvisoTerminalLegado() {
+		t.Fatalf("Enter deveria dispensar aviso de terminal legado")
+	}
+}
+
+func TestBufferInputUmSlotLastWinsETTL(t *testing.T) {
+	buf := NovoBufferInput(TTLInputPadrao)
+	t0 := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+
+	// Flood de teclas: apenas o ultimo comando sobrevive (sem fila FIFO / sem patinacao).
+	buf.Registrar(jogo.Acao{Tipo: jogo.AcaoMoverNorte}, t0)
+	buf.Registrar(jogo.Acao{Tipo: jogo.AcaoMoverSul}, t0.Add(10*time.Millisecond))
+	buf.Registrar(jogo.Acao{Tipo: jogo.AcaoMoverLeste}, t0.Add(20*time.Millisecond))
+
+	primeira := buf.Consumir(t0.Add(50 * time.Millisecond))
+	if primeira.Tipo != jogo.AcaoMoverLeste {
+		t.Fatalf("last-wins esperado AcaoMoverLeste, obtido %v", primeira.Tipo)
+	}
+
+	segunda := buf.Consumir(t0.Add(60 * time.Millisecond))
+	if segunda.Tipo != jogo.AcaoNenhuma {
+		t.Fatalf("apos consumir 1 slot nao pode haver fila residual, obtido %v", segunda.Tipo)
+	}
+
+	// Expiracao por TTL (> 120ms).
+	buf.Registrar(jogo.Acao{Tipo: jogo.AcaoMoverOeste}, t0.Add(100*time.Millisecond))
+	expirada := buf.Consumir(t0.Add(100*time.Millisecond + TTLInputPadrao + time.Millisecond))
+	if expirada.Tipo != jogo.AcaoNenhuma {
+		t.Fatalf("input expirado apos TTL deveria ser descartado, obtido %v", expirada.Tipo)
+	}
+}
+
+func TestAppClampDtEQuitLimpo(t *testing.T) {
+	t0 := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	agora := t0
+
+	app := NovaApp(ConfigApp{
+		FPS:       30,
+		Seed:      77,
+		TrueColor: true,
+		Agora:     func() time.Time { return agora },
+	})
+	app.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+
+	// Primeiro tick inicializa ultimoTick e avanca 1 intervalo padrao (~33ms).
+	app.Update(MsgTick(t0))
+	antes := app.Motor().TempoSimulado()
+
+	// Segundo tick com salto gigante de 10 segundos -> deve sofrer clamp para <= 100ms.
+	agora = t0.Add(10 * time.Second)
+	app.Update(MsgTick(agora))
+	delta := app.Motor().TempoSimulado() - antes
+	if delta > jogo.DtMaximo {
+		t.Fatalf("delta simulado %v excedeu DtMaximo %v", delta, jogo.DtMaximo)
+	}
+
+	// Quit limpo via tecla 'q'.
+	_, cmd := app.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'q'}})
+	if cmd == nil {
+		t.Fatalf("tecla 'q' deveria retornar comando tea.Quit")
+	}
+	if _, ok := cmd().(tea.QuitMsg); !ok {
+		t.Fatalf("comando retornado por 'q' deveria emitir tea.QuitMsg")
+	}
+}
+
+func TestAppInputBufferIntegradoComCooldownETTL(t *testing.T) {
+	t0 := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	agora := t0
+
+	app := NovaApp(ConfigApp{
+		FPS:       30,
+		Seed:      42,
+		TrueColor: true,
+		Agora:     func() time.Time { return agora },
+	})
+	app.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	// Inicializa ultimoTick.
+	app.Update(MsgTick(agora))
+
+	spawn := app.Motor().Jogador()
+
+	// 1) Passo inicial para o sul ativa CooldownPasso (75ms).
+	agora = agora.Add(33 * time.Millisecond)
+	app.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'s'}})
+	app.Update(MsgTick(agora))
+	aposPrimeiroPasso := app.Motor().Jogador()
+	if aposPrimeiroPasso.Y != spawn.Y+1 {
+		t.Fatalf("esperado primeiro passo para sul (%d,%d), obtido (%d,%d)",
+			spawn.X, spawn.Y+1, aposPrimeiroPasso.X, aposPrimeiroPasso.Y)
+	}
+
+	// Durante cooldown (20ms depois), jogador pressiona 'd' (leste).
+	agora = agora.Add(20 * time.Millisecond)
+	app.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'d'}})
+
+	// Tick intermediario aos +33ms (cooldown restante > 0): ainda nao move, mas NAO deve engolir o input!
+	agora = agora.Add(13 * time.Millisecond)
+	app.Update(MsgTick(agora))
+	if app.Motor().Jogador().X != aposPrimeiroPasso.X {
+		t.Fatalf("nao deveria mover antes do fim do cooldown")
+	}
+
+	// Tick seguinte (+50ms, total 83ms >= 75ms de cooldown e dentro do TTL de 120ms): executa 'd'!
+	agora = agora.Add(50 * time.Millisecond)
+	app.Update(MsgTick(agora))
+	aposSegundoPasso := app.Motor().Jogador()
+	if aposSegundoPasso.X != aposPrimeiroPasso.X+1 || aposSegundoPasso.Y != aposPrimeiroPasso.Y {
+		t.Fatalf("input buffered durante cooldown deveria executar assim que cooldown expirar; esperado (%d,%d), obtido (%d,%d)",
+			aposPrimeiroPasso.X+1, aposPrimeiroPasso.Y, aposSegundoPasso.X, aposSegundoPasso.Y)
+	}
+
+	// 2) Rajada durante cooldown (last-wins, sem patinacao FIFO): 'w', 'a', 's' -> apenas 's' executa.
+	agora = agora.Add(10 * time.Millisecond)
+	app.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'w'}})
+	app.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'a'}})
+	app.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'s'}})
+
+	// Avanca alem do cooldown (80ms) dentro do TTL (120ms).
+	agora = agora.Add(80 * time.Millisecond)
+	app.Update(MsgTick(agora))
+	aposRajada := app.Motor().Jogador()
+	if aposRajada.X != aposSegundoPasso.X || aposRajada.Y != aposSegundoPasso.Y+1 {
+		t.Fatalf("rajada durante cooldown deveria aplicar apenas o ultimo comando (sul); esperado (%d,%d), obtido (%d,%d)",
+			aposSegundoPasso.X, aposSegundoPasso.Y+1, aposRajada.X, aposRajada.Y)
+	}
+
+	// Tick adicional apos novo cooldown sem novas teclas -> nao pode patinar!
+	agora = agora.Add(90 * time.Millisecond)
+	app.Update(MsgTick(agora))
+	if app.Motor().Jogador().X != aposRajada.X || app.Motor().Jogador().Y != aposRajada.Y {
+		t.Fatalf("nao deveria haver movimento residual (patinacao) apos consumir o slot unico")
+	}
+
+	// 3) Input mais antigo que TTL (120ms) expira sem executar.
+	posAntesTTL := app.Motor().Jogador()
+	app.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'w'}})
+	agora = agora.Add(TTLInputPadrao + 20*time.Millisecond)
+	app.Update(MsgTick(agora))
+	if app.Motor().Jogador().X != posAntesTTL.X || app.Motor().Jogador().Y != posAntesTTL.Y {
+		t.Fatalf("input mais antigo que TTL (%v) deveria expirar sem mover o jogador", TTLInputPadrao)
+	}
+}

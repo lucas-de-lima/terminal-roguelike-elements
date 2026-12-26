@@ -1,0 +1,207 @@
+package tui
+
+import (
+	"fmt"
+	"time"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+
+	"rogue-like/internal/jogo"
+	"rogue-like/internal/render"
+)
+
+const (
+	FPSMinimo = 15
+	FPSPadrao = 30
+	FPSMaximo = 60
+)
+
+// MsgTick dispara o ciclo 1:1 de simulacao e renderizacao no alvo de FPS.
+type MsgTick time.Time
+
+// ConfigApp configura a instancia do modelo Bubble Tea.
+type ConfigApp struct {
+	FPS       int
+	Seed      uint64
+	TrueColor bool
+	Agora     func() time.Time
+}
+
+// App e o adapter Bubble Tea fino que conecta teclado, viewport, Motor e Compositor.
+type App struct {
+	motor               *jogo.Motor
+	compositor          *render.Compositor
+	input               *BufferInput
+	fps                 int
+	intervaloTick       time.Duration
+	ultimoTick          time.Time
+	agora               func() time.Time
+	largura             int
+	altura              int
+	viewportPequeno     bool
+	avisoTerminalLegado bool
+	encerrando          bool
+}
+
+// NovaApp cria um tea.Model configurado para o Walking Skeleton em 30-60 FPS.
+func NovaApp(cfg ConfigApp) *App {
+	fps := cfg.FPS
+	if fps < FPSMinimo || fps > FPSMaximo {
+		fps = FPSPadrao
+	}
+	agora := cfg.Agora
+	if agora == nil {
+		agora = time.Now
+	}
+
+	return &App{
+		motor:               jogo.NovaRun(jogo.ConfigRun{Seed: cfg.Seed}),
+		compositor:          render.NovoCompositor(LarguraMinima, AlturaMinima),
+		input:               NovoBufferInput(TTLInputPadrao),
+		fps:                 fps,
+		intervaloTick:       time.Second / time.Duration(fps),
+		agora:               agora,
+		largura:             LarguraMinima,
+		altura:              AlturaMinima,
+		avisoTerminalLegado: !cfg.TrueColor,
+	}
+}
+
+// Init inicia o loop de ticks na taxa alvo de FPS.
+func (a *App) Init() tea.Cmd {
+	return agendarTick(a.intervaloTick)
+}
+
+func agendarTick(intervalo time.Duration) tea.Cmd {
+	return tea.Tick(intervalo, func(t time.Time) tea.Msg {
+		return MsgTick(t)
+	})
+}
+
+// Update processa eventos de teclado, redimensionamento e ticks do loop 1:1.
+func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	switch m := msg.(type) {
+	case tea.WindowSizeMsg:
+		w, h, pequeno := NormalizarViewport(m.Width, m.Height)
+		a.largura = w
+		a.altura = h
+		a.viewportPequeno = pequeno
+		return a, nil
+
+	case tea.KeyMsg:
+		switch m.String() {
+		case "q", "Q", "ctrl+c":
+			a.encerrando = true
+			return a, tea.Quit
+		}
+
+		if a.avisoTerminalLegado {
+			switch m.String() {
+			case "enter", " ":
+				a.avisoTerminalLegado = false
+			}
+			return a, nil
+		}
+
+		if acao, ok := TraduzirTecla(m); ok {
+			a.input.Registrar(acao, a.agora())
+		}
+		return a, nil
+
+	case MsgTick:
+		instante := time.Time(m)
+		var dt time.Duration
+		if a.ultimoTick.IsZero() {
+			dt = a.intervaloTick
+		} else {
+			dt = instante.Sub(a.ultimoTick)
+		}
+		a.ultimoTick = instante
+
+		if dt < 0 {
+			dt = 0
+		}
+		if dt > jogo.DtMaximo {
+			dt = jogo.DtMaximo
+		}
+
+		if !a.viewportPequeno && !a.avisoTerminalLegado {
+			var acao jogo.Acao
+			if a.motor.Jogador().CooldownPasso <= dt {
+				acao = a.input.Consumir(a.agora())
+			}
+			a.motor.Avancar(dt, acao)
+		}
+
+		return a, agendarTick(a.intervaloTick)
+	}
+
+	return a, nil
+}
+
+// View retorna o frame completo (CellBuffer no mapa; lipgloss apenas em avisos pausados).
+func (a *App) View() string {
+	if a.encerrando {
+		return ""
+	}
+	if a.viewportPequeno {
+		return a.renderizarAvisoViewport()
+	}
+	if a.avisoTerminalLegado {
+		return a.renderizarAvisoTerminalLegado()
+	}
+	return a.compositor.ComporFrame(a.motor, a.largura, a.altura, a.fps)
+}
+
+func (a *App) renderizarAvisoViewport() string {
+	estiloCaixa := lipgloss.NewStyle().
+		Border(lipgloss.RoundedBorder()).
+		Padding(1, 2).
+		Foreground(lipgloss.Color("229")).
+		BorderForeground(lipgloss.Color("208"))
+
+	texto := fmt.Sprintf(
+		"Terminal muito pequeno (%dx%d).\nRedimensione para pelo menos 80x24 para jogar.\nPressione Q ou Ctrl+C para sair.",
+		a.largura, a.altura,
+	)
+	return estiloCaixa.Render(texto)
+}
+
+func (a *App) renderizarAvisoTerminalLegado() string {
+	estiloCaixa := lipgloss.NewStyle().
+		Border(lipgloss.RoundedBorder()).
+		Padding(1, 2).
+		Foreground(lipgloss.Color("252")).
+		BorderForeground(lipgloss.Color("39"))
+
+	texto := "Aviso: terminal sem suporte TrueColor 24-bit detectado.\n" +
+		"Para a melhor experiencia visual, use Windows Terminal, iTerm2, Kitty, WezTerm, Alacritty ou VS Code.\n\n" +
+		"Pressione Enter ou Espaco para continuar mesmo assim, ou Q para sair."
+	return estiloCaixa.Render(texto)
+}
+
+// LarguraAtual retorna a largura efetiva atual (apos clamp).
+func (a *App) LarguraAtual() int {
+	return a.largura
+}
+
+// AlturaAtual retorna a altura efetiva atual (apos clamp).
+func (a *App) AlturaAtual() int {
+	return a.altura
+}
+
+// ViewportPequeno indica se a guarda de resolucao minima esta ativa.
+func (a *App) ViewportPequeno() bool {
+	return a.viewportPequeno
+}
+
+// AvisoTerminalLegado indica se o aviso amigavel de terminal sem TrueColor esta visivel.
+func (a *App) AvisoTerminalLegado() bool {
+	return a.avisoTerminalLegado
+}
+
+// Motor expoe o motor de simulacao para inspecao de estado em testes.
+func (a *App) Motor() *jogo.Motor {
+	return a.motor
+}
