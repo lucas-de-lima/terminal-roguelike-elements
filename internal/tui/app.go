@@ -22,16 +22,18 @@ type MsgTick time.Time
 
 // ConfigApp configura a instancia do modelo Bubble Tea.
 type ConfigApp struct {
-	FPS       int
-	Seed      uint64
-	TrueColor bool
-	Agora     func() time.Time
+	FPS               int
+	Seed              uint64
+	TrueColor         bool
+	IniciarExploracao bool
+	Agora             func() time.Time
 }
 
 // App e o adapter Bubble Tea fino que conecta teclado, viewport, Motor e Compositor.
 type App struct {
 	motor               *jogo.Motor
 	compositor          *render.Compositor
+	menu                MenuCriacao
 	input               *BufferInput
 	fps                 int
 	intervaloTick       time.Duration
@@ -57,8 +59,12 @@ func NovaApp(cfg ConfigApp) *App {
 	}
 
 	return &App{
-		motor:               jogo.NovaRun(jogo.ConfigRun{Seed: cfg.Seed}),
+		motor: jogo.NovaRun(jogo.ConfigRun{
+			Seed:          cfg.Seed,
+			IniciarNoMenu: !cfg.IniciarExploracao,
+		}),
 		compositor:          render.NovoCompositor(LarguraMinima, AlturaMinima),
+		menu:                NovoMenuCriacao(),
 		input:               NovoBufferInput(TTLInputPadrao),
 		fps:                 fps,
 		intervaloTick:       time.Second / time.Duration(fps),
@@ -101,6 +107,14 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			switch m.String() {
 			case "enter", " ":
 				a.avisoTerminalLegado = false
+			}
+			return a, nil
+		}
+
+		if a.motor.Estado() == jogo.EstadoMenu {
+			classe, elemento, confirmado := a.menu.ProcessarTecla(m)
+			if confirmado {
+				a.motor.IniciarExploracao(classe, elemento)
 			}
 			return a, nil
 		}
@@ -154,6 +168,9 @@ func (a *App) View() string {
 	}
 	if a.avisoTerminalLegado {
 		return a.renderizarAvisoTerminalLegado()
+	}
+	if a.motor.Estado() == jogo.EstadoMenu {
+		return a.menu.Renderizar(a.largura, a.altura, a.tempoVisual.Seconds())
 	}
 	return a.compositor.ComporFrame(a.motor, a.largura, a.altura, a.fps, a.tempoVisual)
 }

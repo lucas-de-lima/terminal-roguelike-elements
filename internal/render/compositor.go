@@ -21,14 +21,13 @@ type paletaBioma struct {
 }
 
 type paletaHUD struct {
-	fundoBarra   RGB
-	textoBarra   RGB
+	fundoBarra    RGB
+	textoBarra    RGB
 	textoDiscreto RGB
-	hpCheio      RGB
-	hpVazio      RGB
-	bau          RGB
-	boss         RGB
-	jogador      RGB
+	hpCheio       RGB
+	hpVazio       RGB
+	bau           RGB
+	boss          RGB
 }
 
 func paletasBiomasPadrao() [jogo.TotalAndares]paletaBioma {
@@ -82,7 +81,6 @@ func paletaHUDPadrao() paletaHUD {
 		hpVazio:       RGB{R: 58, G: 66, B: 84},
 		bau:           RGB{R: 255, G: 214, B: 86},
 		boss:          RGB{R: 255, G: 84, B: 106},
-		jogador:       RGB{R: 114, G: 244, B: 255},
 	}
 }
 
@@ -153,7 +151,8 @@ func (c *Compositor) ComporFrame(motor *jogo.Motor, largura, altura int, fpsAlvo
 				}
 
 				if mx == jogador.X && my == jogador.Y {
-					c.buffer.DefinirCelula(vx, telaY, '@', c.hud.jogador, pb.fundoChao, EstiloNegrito)
+					corJog := CorElemento(jogador.Elemento)
+					c.buffer.DefinirCelula(vx, telaY, '@', corJog, pb.fundoChao, EstiloNegrito)
 					continue
 				}
 
@@ -274,8 +273,8 @@ func (c *Compositor) renderizarHUDSuperior(motor *jogo.Motor, fpsAlvo int, tempo
 func (c *Compositor) renderizarHUDInferior(motor *jogo.Motor, y int) {
 	c.preencherLinha(y, c.hud.fundoBarra)
 	jogador := motor.Jogador()
-	rodape := fmt.Sprintf(" [WASD/Setas] Mover | [Q/Ctrl+C] Sair | Pos:(%02d,%02d) | Seed:%d ",
-		jogador.X, jogador.Y, motor.Seed())
+	rodape := fmt.Sprintf(" %s | [WASD/Setas] Mover | [Q] Sair | Pos:(%02d,%02d) | Seed:%d ",
+		jogador.Titulo, jogador.X, jogador.Y, motor.Seed())
 	c.buffer.EscreverTexto(0, y, rodape, c.hud.textoDiscreto, c.hud.fundoBarra, EstiloNenhum)
 }
 
