@@ -25,15 +25,6 @@ const (
 	EstadoGameOver
 )
 
-// TipoCelula identifica o tipo estrutural de uma celula do mapa.
-type TipoCelula uint8
-
-const (
-	CelulaChao TipoCelula = iota
-	CelulaParede
-	CelulaObstaculo
-)
-
 // Direcao representa a orientacao cardinal do jogador ou de uma entidade.
 type Direcao uint8
 
@@ -77,34 +68,16 @@ type Jogador struct {
 	HPMax         int
 }
 
-// Mapa representa o grid 2D de celulas do andar atual.
-type Mapa struct {
-	Largura int
-	Altura  int
-	celulas []TipoCelula
-	SpawnX  int
-	SpawnY  int
-}
-
-// CelulaEm retorna o tipo de celula na coordenada informada.
-// Coordenadas fora dos limites sao tratadas como parede.
-func (m *Mapa) CelulaEm(x, y int) TipoCelula {
-	if x < 0 || y < 0 || x >= m.Largura || y >= m.Altura {
-		return CelulaParede
-	}
-	return m.celulas[y*m.Largura+x]
-}
-
-// Caminhavel informa se a coordenada pode ser ocupada pelo jogador.
-func (m *Mapa) Caminhavel(x, y int) bool {
-	return m.CelulaEm(x, y) == CelulaChao
-}
-
 // Motor encapsula toda a simulacao headless deterministica de uma run.
 type Motor struct {
 	rng           *rand.Rand
 	seed          uint64
 	estado        EstadoJogo
+	ordemBiomas   [TotalAndares]Bioma
+	andarAtual    int
+	larguraMapa   int
+	alturaMapa    int
+	raioVisao     int
 	mapa          Mapa
 	jogador       Jogador
 	tempoSimulado time.Duration
@@ -124,13 +97,20 @@ func NovaRun(cfg ConfigRun) *Motor {
 	}
 
 	rng := rand.New(rand.NewPCG(cfg.Seed, cfg.Seed^0x9E3779B97F4A7C15))
-	mapa := gerarMapaEsqueleto(rng, largura, altura)
+	ordem := SortearBiomas(rng)
+	mapa := GerarMapa(rng, ordem[0], 1, largura, altura)
+	mapa.AtualizarVisibilidade(mapa.SpawnX, mapa.SpawnY, RaioVisaoPadrao)
 
 	return &Motor{
-		rng:    rng,
-		seed:   cfg.Seed,
-		estado: EstadoExploracao,
-		mapa:   mapa,
+		rng:         rng,
+		seed:        cfg.Seed,
+		estado:      EstadoExploracao,
+		ordemBiomas: ordem,
+		andarAtual:  1,
+		larguraMapa: largura,
+		alturaMapa:  altura,
+		raioVisao:   RaioVisaoPadrao,
+		mapa:        mapa,
 		jogador: Jogador{
 			X:       mapa.SpawnX,
 			Y:       mapa.SpawnY,
@@ -142,56 +122,19 @@ func NovaRun(cfg ConfigRun) *Motor {
 	}
 }
 
-func gerarMapaEsqueleto(rng *rand.Rand, largura, altura int) Mapa {
-	celulas := make([]TipoCelula, largura*altura)
-
-	// Bordas externas sao sempre paredes solidas.
-	for y := 0; y < altura; y++ {
-		for x := 0; x < largura; x++ {
-			if x == 0 || y == 0 || x == largura-1 || y == altura-1 {
-				celulas[y*largura+x] = CelulaParede
-			} else {
-				celulas[y*largura+x] = CelulaChao
-			}
-		}
+// AvancarAndar desce para o proximo andar com o proximo bioma distinto da run.
+func (m *Motor) AvancarAndar() bool {
+	if m.andarAtual >= TotalAndares {
+		return false
 	}
-
-	spawnX := largura / 2
-	spawnY := altura / 2
-
-	// Pilares e blocos internos deterministicos preservando area livre ao redor do spawn.
-	qtdObstaculos := (largura * altura) / 28
-	for i := 0; i < qtdObstaculos; i++ {
-		if largura <= 4 || altura <= 4 {
-			break
-		}
-		x := 2 + rng.IntN(largura-4)
-		y := 2 + rng.IntN(altura-4)
-		dx := x - spawnX
-		if dx < 0 {
-			dx = -dx
-		}
-		dy := y - spawnY
-		if dy < 0 {
-			dy = -dy
-		}
-		if dx <= 3 && dy <= 3 {
-			continue
-		}
-		if rng.IntN(3) == 0 {
-			celulas[y*largura+x] = CelulaParede
-		} else {
-			celulas[y*largura+x] = CelulaObstaculo
-		}
-	}
-
-	return Mapa{
-		Largura: largura,
-		Altura:  altura,
-		celulas: celulas,
-		SpawnX:  spawnX,
-		SpawnY:  spawnY,
-	}
+	m.andarAtual++
+	bioma := m.ordemBiomas[m.andarAtual-1]
+	m.mapa = GerarMapa(m.rng, bioma, m.andarAtual, m.larguraMapa, m.alturaMapa)
+	m.jogador.X = m.mapa.SpawnX
+	m.jogador.Y = m.mapa.SpawnY
+	m.jogador.CooldownPasso = 0
+	m.mapa.AtualizarVisibilidade(m.jogador.X, m.jogador.Y, m.raioVisao)
+	return true
 }
 
 // Avancar avanca a simulacao em dt (com clamp em [0, DtMaximo]) aplicando a acao recebida.
@@ -260,6 +203,7 @@ func (m *Motor) aplicarMovimento(tipo TipoAcao) {
 	m.jogador.Y = novoY
 	m.jogador.CooldownPasso = CooldownPassoPadrao
 	m.passos++
+	m.mapa.AtualizarVisibilidade(m.jogador.X, m.jogador.Y, m.raioVisao)
 	m.eventosTick = append(m.eventosTick, Evento{
 		Tipo: EventoPassoJogador,
 		X:    novoX,
@@ -285,6 +229,16 @@ func (m *Motor) Estado() EstadoJogo {
 // Seed retorna a semente deterministica da run atual.
 func (m *Motor) Seed() uint64 {
 	return m.seed
+}
+
+// OrdemBiomas retorna a sequencia de 3 biomas distintos sorteados para a run.
+func (m *Motor) OrdemBiomas() [TotalAndares]Bioma {
+	return m.ordemBiomas
+}
+
+// AndarAtual retorna o numero do andar atual (1 a TotalAndares).
+func (m *Motor) AndarAtual() int {
+	return m.andarAtual
 }
 
 // TempoSimulado retorna o tempo total simulado (com clamp aplicado).

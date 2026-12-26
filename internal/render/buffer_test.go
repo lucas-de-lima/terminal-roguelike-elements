@@ -75,7 +75,7 @@ func TestCompositorFrameSemEmojisEComJogador(t *testing.T) {
 	motor := jogo.NovaRun(jogo.ConfigRun{Seed: 42})
 	comp := NovoCompositor(80, 24)
 
-	frame := comp.ComporFrame(motor, 80, 24, 30)
+	frame := comp.ComporFrame(motor, 80, 24, 30, 0)
 	linhas := strings.Split(frame, "\n")
 	if len(linhas) != 24 {
 		t.Fatalf("esperadas 24 linhas no frame, obtidas %d", len(linhas))
