@@ -34,7 +34,9 @@ type App struct {
 	motor               *jogo.Motor
 	compositor          *render.Compositor
 	menu                MenuCriacao
+	modais              ControladorModais
 	input               *BufferInput
+	seed                uint64
 	fps                 int
 	intervaloTick       time.Duration
 	ultimoTick          time.Time
@@ -65,7 +67,9 @@ func NovaApp(cfg ConfigApp) *App {
 		}),
 		compositor:          render.NovoCompositor(LarguraMinima, AlturaMinima),
 		menu:                NovoMenuCriacao(),
+		modais:              NovoControladorModais(),
 		input:               NovoBufferInput(TTLInputPadrao),
+		seed:                cfg.Seed,
 		fps:                 fps,
 		intervaloTick:       time.Second / time.Duration(fps),
 		agora:               agora,
@@ -115,6 +119,19 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			classe, elemento, confirmado := a.menu.ProcessarTecla(m)
 			if confirmado {
 				a.motor.IniciarExploracao(classe, elemento)
+			}
+			return a, nil
+		}
+
+		if EhEstadoModal(a.motor.Estado()) {
+			if reiniciar := a.modais.ProcessarTecla(a.motor, m); reiniciar {
+				a.motor = jogo.NovaRun(jogo.ConfigRun{
+					Seed:          a.seed,
+					IniciarNoMenu: true,
+				})
+				a.menu = NovoMenuCriacao()
+				a.modais = NovoControladorModais()
+				a.compositor = render.NovoCompositor(a.largura, a.altura)
 			}
 			return a, nil
 		}
@@ -174,6 +191,9 @@ func (a *App) View() string {
 	}
 	if a.motor.Estado() == jogo.EstadoMenu {
 		return a.menu.Renderizar(a.largura, a.altura, a.tempoVisual.Seconds())
+	}
+	if EhEstadoModal(a.motor.Estado()) {
+		return a.modais.Renderizar(a.motor, a.largura, a.altura, a.tempoVisual.Seconds())
 	}
 	return a.compositor.ComporFrame(a.motor, a.largura, a.altura, a.fps, a.tempoVisual)
 }

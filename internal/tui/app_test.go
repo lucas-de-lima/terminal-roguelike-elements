@@ -418,3 +418,158 @@ func TestAppHitstopPausaSimulacaoMasMantemTempoVisualEInput(t *testing.T) {
 			j.Y+1, app.Motor().Jogador().Y)
 	}
 }
+
+func TestModaisProgressaoEFinaisCabemEm80x24EReinicioLimpo(t *testing.T) {
+	app := NovaApp(ConfigApp{
+		FPS:               30,
+		Seed:              2026,
+		TrueColor:         true,
+		IniciarExploracao: true,
+	})
+	app.Update(tea.WindowSizeMsg{Width: LarguraMinima, Height: AlturaMinima})
+
+	validarDimensoes80x24 := func(nome string, view string) {
+		t.Helper()
+		linhas := strings.Split(view, "\n")
+		if len(linhas) > AlturaMinima {
+			t.Fatalf("modal %s excedeu 24 linhas em 80x24: %d", nome, len(linhas))
+		}
+		for i, linha := range linhas {
+			if w := lipgloss.Width(linha); w > LarguraMinima {
+				t.Fatalf("modal %s excedeu 80 colunas na linha %d: %d (%q)", nome, i, w, linha)
+			}
+		}
+	}
+
+	// 1) Forcar Level Up matando MiniBoss adjacente.
+	j := app.Motor().Jogador()
+	app.Motor().DefinirInimigos([]jogo.Inimigo{
+		{ID: 1, Nome: "AlvoXP", Tier: jogo.TierMiniBoss, Elemento: jogo.ElementoTerra, X: j.X, Y: j.Y + 1, HP: 1, HPMax: 80, Vivo: true},
+	})
+	app.Motor().Avancar(100*time.Millisecond, jogo.Acao{Tipo: jogo.AcaoAtaqueBasico})
+	if app.Motor().Estado() != jogo.EstadoLevelUp {
+		t.Fatalf("esperado EstadoLevelUp, obtido %v", app.Motor().Estado())
+	}
+	validarDimensoes80x24("LevelUp", app.View())
+
+	// Selecionar opcao 2 via seta baixo + Enter -> volta para EstadoExploracao.
+	app.Update(tea.KeyMsg{Type: tea.KeyDown})
+	app.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	if app.Motor().Estado() != jogo.EstadoExploracao {
+		t.Fatalf("esperado retorno a EstadoExploracao apos LevelUp")
+	}
+
+	// 2) Derrotar Boss 1, abrir portal, caminhar ate o Portal (BFS) e entrar na Loja real com MensagemLoja ativa em 80x24.
+	j = app.Motor().Jogador()
+	app.Motor().DefinirInimigos([]jogo.Inimigo{
+		{ID: 2, Nome: "Boss1", Tier: jogo.TierBoss, Elemento: jogo.ElementoVento, X: j.X, Y: j.Y + 1, HP: 1, HPMax: 100, Vivo: true},
+	})
+	app.Motor().Avancar(100*time.Millisecond, jogo.Acao{Tipo: jogo.AcaoHabilidade1})
+	for app.Motor().Estado() == jogo.EstadoLevelUp || app.Motor().Estado() == jogo.EstadoMarco {
+		app.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	}
+	if !app.Motor().PortalAberto() {
+		t.Fatalf("esperado portal aberto apos derrotar Boss 1")
+	}
+
+	// Testar renderizacao dos demais modais em 80x24.
+	app.modais.cursor = 0
+	for _, est := range []jogo.EstadoJogo{jogo.EstadoLevelUp, jogo.EstadoMarco, jogo.EstadoVitoria, jogo.EstadoGameOver} {
+		view := app.modais.RenderizarParaEstado(app.Motor(), est, LarguraMinima, AlturaMinima, 0.5)
+		validarDimensoes80x24("Estado", view)
+	}
+
+	// Caminhar via BFS do jogador ate PortalPonto para entrar em EstadoLoja de forma 100% real.
+	app.Motor().DefinirInimigos(nil)
+	caminho := buscarCaminhoBFS(app.Motor().Mapa(), jogo.Ponto{X: app.Motor().Jogador().X, Y: app.Motor().Jogador().Y}, app.Motor().Mapa().PortalPonto)
+	if len(caminho) == 0 {
+		t.Fatalf("esperado caminho valido ate o portal")
+	}
+	for _, acao := range caminho {
+		app.Motor().Avancar(100*time.Millisecond, jogo.Acao{Tipo: acao})
+		if app.Motor().Estado() == jogo.EstadoLoja {
+			break
+		}
+	}
+	if app.Motor().Estado() != jogo.EstadoLoja {
+		t.Fatalf("esperado EstadoLoja apos entrar no portal, obtido %v", app.Motor().Estado())
+	}
+	// Comprar itens ate disparar MensagemLoja (compra + ouro insuficiente) e validar 80x24!
+	app.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'1'}})
+	app.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'4'}})
+	app.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'4'}})
+	if app.Motor().MensagemLoja() == "" {
+		t.Fatalf("esperada MensagemLoja preenchida apos interacao na Loja")
+	}
+	validarDimensoes80x24("LojaComMensagem", app.View())
+
+	// Pressionar Esc na Loja desce para o andar 2.
+	app.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	if app.Motor().Estado() != jogo.EstadoExploracao || app.Motor().AndarAtual() != 2 {
+		t.Fatalf("Esc na Loja deveria descer para andar 2 em EstadoExploracao")
+	}
+	j = app.Motor().Jogador()
+
+	// 3) Em EstadoGameOver (HP <= 0), pressionar 'r' reinicia limpo voltando para EstadoMenu.
+	app.Motor().DefinirInimigos([]jogo.Inimigo{
+		{ID: 3, Nome: "Letal", Tier: jogo.TierBoss, Elemento: jogo.ElementoFogo, X: j.X + 1, Y: j.Y, HP: 500, HPMax: 500, Ataque: 9999, EstadoIA: jogo.EstadoIAPerseguicao, Vivo: true},
+	})
+	for i := 0; i < 20 && app.Motor().Estado() != jogo.EstadoGameOver; i++ {
+		app.Motor().Avancar(100*time.Millisecond, jogo.Acao{})
+	}
+	if app.Motor().Estado() != jogo.EstadoGameOver {
+		t.Fatalf("esperado EstadoGameOver apos golpe letal")
+	}
+	validarDimensoes80x24("GameOver", app.View())
+
+	app.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'r'}})
+	if app.Motor().Estado() != jogo.EstadoMenu {
+		t.Fatalf("tecla 'r' em GameOver deveria reiniciar run limpa no EstadoMenu, obtido %v", app.Motor().Estado())
+	}
+}
+
+func buscarCaminhoBFS(mapa *jogo.Mapa, origem, destino jogo.Ponto) []jogo.TipoAcao {
+	type passo struct {
+		anterior jogo.Ponto
+		acao     jogo.TipoAcao
+	}
+	visitado := make(map[jogo.Ponto]bool)
+	pais := make(map[jogo.Ponto]passo)
+	fila := []jogo.Ponto{origem}
+	visitado[origem] = true
+
+	dirs := []struct {
+		dx, dy int
+		acao   jogo.TipoAcao
+	}{
+		{0, -1, jogo.AcaoMoverNorte},
+		{0, 1, jogo.AcaoMoverSul},
+		{1, 0, jogo.AcaoMoverLeste},
+		{-1, 0, jogo.AcaoMoverOeste},
+	}
+
+	for len(fila) > 0 {
+		atual := fila[0]
+		fila = fila[1:]
+		if atual == destino {
+			var rev []jogo.TipoAcao
+			for cur := destino; cur != origem; cur = pais[cur].anterior {
+				rev = append(rev, pais[cur].acao)
+			}
+			for i, k := 0, len(rev)-1; i < k; i, k = i+1, k-1 {
+				rev[i], rev[k] = rev[k], rev[i]
+			}
+			return rev
+		}
+		for _, d := range dirs {
+			prox := jogo.Ponto{X: atual.X + d.dx, Y: atual.Y + d.dy}
+			if visitado[prox] || !mapa.Caminhavel(prox.X, prox.Y) {
+				continue
+			}
+			visitado[prox] = true
+			pais[prox] = passo{anterior: atual, acao: d.acao}
+			fila = append(fila, prox)
+		}
+	}
+	return nil
+}

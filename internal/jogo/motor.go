@@ -83,6 +83,11 @@ type Jogador struct {
 	Ataque               int
 	Defesa               int
 	Critico              float64
+	Nivel                int
+	XP                   int
+	XPProximoNivel       int
+	Ouro                 int
+	Abates               int
 	Pocoes               int
 	Escudo               int
 	TempoEscudo          time.Duration
@@ -103,10 +108,14 @@ type Motor struct {
 	larguraMapa   int
 	alturaMapa    int
 	raioVisao     int
-	mapa          Mapa
-	inimigos      []Inimigo
-	jogador       Jogador
-	tempoSimulado time.Duration
+	mapa           Mapa
+	inimigos       []Inimigo
+	jogador        Jogador
+	portalAberto   bool
+	opcoesMelhoria [3]OpcaoMelhoria
+	itensLoja      [4]ItemLoja
+	mensagemLoja   string
+	tempoSimulado  time.Duration
 	passos        int
 	eventosTick   []Evento
 }
@@ -146,6 +155,7 @@ func NovaRun(cfg ConfigRun) *Motor {
 		raioVisao:   RaioVisaoPadrao,
 		mapa:        mapa,
 		inimigos:    inimigos,
+		itensLoja:   ItensLojaPadrao(),
 		jogador:     novoJogadorDeFicha(ficha, mapa.SpawnX, mapa.SpawnY),
 		eventosTick: make([]Evento, 0, 16),
 	}
@@ -169,6 +179,11 @@ func novoJogadorDeFicha(ficha FichaCombinacao, x, y int) Jogador {
 		Ataque:            ficha.Ataque,
 		Defesa:            ficha.Defesa,
 		Critico:           ficha.Critico,
+		Nivel:             1,
+		XP:                0,
+		XPProximoNivel:    XPInicialProximoNivel,
+		Ouro:              0,
+		Abates:            0,
 		Pocoes:            PocoesIniciais,
 		AtaqueBasico:      ficha.AtaqueBasico,
 		Habilidades:       ficha.Habilidades,
@@ -192,9 +207,12 @@ func (m *Motor) AvancarAndar() bool {
 	bioma := m.ordemBiomas[m.andarAtual-1]
 	m.mapa = GerarMapa(m.rng, bioma, m.andarAtual, m.larguraMapa, m.alturaMapa)
 	m.inimigos = GerarInimigosAndar(m.rng, &m.mapa, m.andarAtual)
+	m.portalAberto = false
 	m.jogador.X = m.mapa.SpawnX
 	m.jogador.Y = m.mapa.SpawnY
 	m.jogador.CooldownPasso = 0
+	m.jogador.CooldownAtaqueBasico = 0
+	m.jogador.CooldownHabilidades = [3]time.Duration{}
 	m.mapa.AtualizarVisibilidade(m.jogador.X, m.jogador.Y, m.raioVisao)
 	return true
 }
@@ -224,6 +242,9 @@ func (m *Motor) Avancar(dt time.Duration, acao Acao) []Evento {
 	}
 
 	m.atualizarTimersJogador(dt)
+	if m.estado != EstadoExploracao {
+		return m.eventosTick
+	}
 
 	if acao.Tipo != AcaoNenhuma {
 		if EhAcaoMovimento(acao.Tipo) {
@@ -232,6 +253,9 @@ func (m *Motor) Avancar(dt time.Duration, acao Acao) []Evento {
 			}
 		} else {
 			m.executarAcaoCombate(acao.Tipo)
+		}
+		if m.estado != EstadoExploracao {
+			return m.eventosTick
 		}
 	}
 
@@ -285,6 +309,8 @@ func (m *Motor) aplicarMovimento(tipo TipoAcao) {
 		X:    novoX,
 		Y:    novoY,
 	})
+	m.coletarBauSePresente()
+	m.verificarEntradaPortal()
 }
 
 // Mapa retorna ponteiro read-only para o mapa atual (sem copiar o grid).
