@@ -179,6 +179,9 @@ func (c *Compositor) ComporFrame(motor *jogo.Motor, largura, altura int, fpsAlvo
 				c.buffer.DefinirCelula(vx, telaY, runa, fg, bg, estilo)
 			}
 		}
+
+		// Renderizar celulas telegrafadas (aviso pulsante de ataque inimigo) e inimigos vivos visiveis.
+		c.renderizarTelegrafiasEInimigos(motor, camX, camY, largura, alturaViewport, pb, tempoSeg)
 	}
 
 	// Rodape discreto (linha altura-1).
@@ -270,11 +273,84 @@ func (c *Compositor) renderizarHUDSuperior(motor *jogo.Motor, fpsAlvo int, tempo
 	}
 }
 
+func (c *Compositor) renderizarTelegrafiasEInimigos(motor *jogo.Motor, camX, camY, largura, alturaViewport int, pb *paletaBioma, tempoSeg float64) {
+	mapa := motor.Mapa()
+	jogador := motor.Jogador()
+	inimigos := motor.Inimigos()
+
+	pulso := 0.5 + 0.5*math.Sin(tempoSeg*14.0)
+	bgTelegrafia := RGB{
+		R: uint8(130 + pulso*95),
+		G: uint8(18 + pulso*24),
+		B: uint8(28 + pulso*22),
+	}
+	fgTelegrafia := RGB{R: 255, G: 215, B: 140}
+
+	// 1) Celulas telegrafadas desenhadas antes dos inimigos/jogador para maxima legibilidade.
+	for i := range inimigos {
+		in := &inimigos[i]
+		if !in.Vivo || in.EstadoIA != jogo.EstadoIATelegrafia {
+			continue
+		}
+		for _, p := range in.CelulasTelegrafadas {
+			if mapa.VisibilidadeEm(p.X, p.Y) != jogo.VisibilidadeVisivel {
+				continue
+			}
+			vx := p.X - camX
+			vy := p.Y - camY
+			if vx < 0 || vx >= largura || vy < 0 || vy >= alturaViewport {
+				continue
+			}
+			if p.X == jogador.X && p.Y == jogador.Y {
+				c.buffer.DefinirCelula(vx, vy+1, '@', CorElemento(jogador.Elemento), bgTelegrafia, EstiloNegrito)
+			} else {
+				c.buffer.DefinirCelula(vx, vy+1, '×', fgTelegrafia, bgTelegrafia, EstiloNegrito)
+			}
+		}
+	}
+
+	// 2) Inimigos vivos visiveis (glifos 1-coluna deterministas por tier, zero emojis).
+	for i := range inimigos {
+		in := &inimigos[i]
+		if !in.Vivo {
+			continue
+		}
+		if mapa.VisibilidadeEm(in.X, in.Y) != jogo.VisibilidadeVisivel {
+			continue
+		}
+		vx := in.X - camX
+		vy := in.Y - camY
+		if vx < 0 || vx >= largura || vy < 0 || vy >= alturaViewport {
+			continue
+		}
+		glifo := 'e'
+		estilo := EstiloNenhum
+		cor := CorElemento(in.Elemento)
+		switch in.Tier {
+		case jogo.TierMiniBoss:
+			glifo = 'M'
+			estilo = EstiloNegrito
+		case jogo.TierBoss:
+			glifo = 'B'
+			estilo = EstiloNegrito
+			cor = c.hud.boss
+		}
+		c.buffer.DefinirCelula(vx, vy+1, glifo, cor, pb.fundoChao, estilo)
+	}
+}
+
 func (c *Compositor) renderizarHUDInferior(motor *jogo.Motor, y int) {
 	c.preencherLinha(y, c.hud.fundoBarra)
-	jogador := motor.Jogador()
-	rodape := fmt.Sprintf(" %s | [WASD/Setas] Mover | [Q] Sair | Pos:(%02d,%02d) | Seed:%d ",
-		jogador.Titulo, jogador.X, jogador.Y, motor.Seed())
+	j := motor.Jogador()
+	habStatus := func(slot int) string {
+		cd := j.CooldownHabilidades[slot]
+		if cd <= 0 {
+			return fmt.Sprintf("[%d]", slot+1)
+		}
+		return fmt.Sprintf("[%d:%.0fs]", slot+1, math.Ceil(cd.Seconds()))
+	}
+	rodape := fmt.Sprintf(" %s | [Espaço]Atq %s%s%s [H]x%d | [Q]Sair ",
+		j.Titulo, habStatus(0), habStatus(1), habStatus(2), j.Pocoes)
 	c.buffer.EscreverTexto(0, y, rodape, c.hud.textoDiscreto, c.hud.fundoBarra, EstiloNenhum)
 }
 

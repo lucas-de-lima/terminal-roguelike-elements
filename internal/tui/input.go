@@ -49,7 +49,15 @@ func (b *BufferInput) Consumir(agora time.Time) jogo.Acao {
 	return b.acao
 }
 
-// TraduzirTecla converte teclas direcionais (WASD / setas) em Acao do motor.
+// TipoPendente retorna o tipo da acao atualmente no slot (ou AcaoNenhuma).
+func (b *BufferInput) TipoPendente() jogo.TipoAcao {
+	if !b.pendente {
+		return jogo.AcaoNenhuma
+	}
+	return b.acao.Tipo
+}
+
+// TraduzirTecla converte teclas direcionais (WASD/setas) e acoes de combate/pocao em Acao.
 func TraduzirTecla(msg tea.KeyMsg) (jogo.Acao, bool) {
 	switch msg.String() {
 	case "w", "W", "up":
@@ -60,6 +68,16 @@ func TraduzirTecla(msg tea.KeyMsg) (jogo.Acao, bool) {
 		return jogo.Acao{Tipo: jogo.AcaoMoverLeste}, true
 	case "a", "A", "left":
 		return jogo.Acao{Tipo: jogo.AcaoMoverOeste}, true
+	case " ":
+		return jogo.Acao{Tipo: jogo.AcaoAtaqueBasico}, true
+	case "1":
+		return jogo.Acao{Tipo: jogo.AcaoHabilidade1}, true
+	case "2":
+		return jogo.Acao{Tipo: jogo.AcaoHabilidade2}, true
+	case "3":
+		return jogo.Acao{Tipo: jogo.AcaoHabilidade3}, true
+	case "h", "H":
+		return jogo.Acao{Tipo: jogo.AcaoUsarPocao}, true
 	default:
 		return jogo.Acao{}, false
 	}

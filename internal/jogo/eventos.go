@@ -7,12 +7,29 @@ const (
 	EventoNenhum TipoEvento = iota
 	EventoPassoJogador
 	EventoColisaoParede
+	EventoAtaqueExecutado
+	EventoDanoCausado
+	EventoEfeitoElemental
+	EventoDanoRecebido
+	EventoCura
+	EventoInimigoAbatido
+	EventoTelegrafia
+	EventoDanoPerigo
 )
 
 // Evento representa um acontecimento tipado do mundo de jogo, pronto para
-// alimentar VFX no pacote render e audio em versoes futuras.
+// alimentar VFX no pacote render (US-05) e audio em versoes futuras (V2).
 type Evento struct {
-	Tipo TipoEvento
-	X    int
-	Y    int
+	Tipo              TipoEvento
+	X                 int
+	Y                 int
+	OrigemX           int
+	OrigemY           int
+	Valor             int
+	Critico           bool
+	MultiplicadorElem float64
+	Elemento          ElementoID
+	Efeito            TipoEfeitoElemental
+	AlvoID            int
+	Forma             FormaHabilidade
 }
