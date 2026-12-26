@@ -1,0 +1,599 @@
+{
+  "schema_version": 1,
+  "registry_id": "portable-engineering-harness-skills-v1",
+  "curation_policy": "one-canonical-skill-per-capability-no-duplicates",
+  "sources": {
+    "matt-pocock": {
+      "repository": "https://github.com/mattpocock/skills",
+      "version": "1.3.2",
+      "pinned_commit": "61703f8f71d668e40369940cc95e0d758d02e67b",
+      "license": "MIT",
+      "local_cache": ".harness-local/skills-sources/matt-pocock"
+    },
+    "ecc": {
+      "repository": "https://github.com/affaan-m/ECC",
+      "version": "2.2.3",
+      "pinned_commit": "9e53ecea6400ec3ded1c1dfeaff1a88ed7b50b79",
+      "license": "MIT",
+      "local_cache": ".harness-local/skills-sources/ecc"
+    },
+    "trailofbits": {
+      "repository": "https://github.com/trailofbits/skills",
+      "version": "pinned",
+      "pinned_commit": "c8b882174a4a67ef0ff56ea9eb1f02fd62e764e5",
+      "license": "CC-BY-SA-4.0",
+      "attribution": "Trail of Bits (https://github.com/trailofbits/skills) — see NOTICE.md",
+      "local_cache": ".harness-local/skills-sources/trailofbits"
+    }
+  },
+  "curated_skills": [
+    {
+      "skill_id": "tdd",
+      "source": "matt-pocock",
+      "path": "skills/engineering/tdd/SKILL.md",
+      "roles": [
+        "developer",
+        "tester"
+      ],
+      "role_ids": [
+        "development-specialist",
+        "test-specialist"
+      ],
+      "installed_path": ".harness/skills/curated/tdd/SKILL.md"
+    },
+    {
+      "skill_id": "code-review",
+      "source": "matt-pocock",
+      "path": "skills/engineering/code-review/SKILL.md",
+      "roles": [
+        "reviewer",
+        "qa"
+      ],
+      "role_ids": [
+        "review-specialist",
+        "qa-specialist"
+      ],
+      "installed_path": ".harness/skills/curated/code-review/SKILL.md"
+    },
+    {
+      "skill_id": "codebase-design",
+      "source": "matt-pocock",
+      "path": "skills/engineering/codebase-design/SKILL.md",
+      "roles": [
+        "architect",
+        "engineer"
+      ],
+      "role_ids": [
+        "architecture-specialist",
+        "engineering-specialist"
+      ],
+      "installed_path": ".harness/skills/curated/codebase-design/SKILL.md"
+    },
+    {
+      "skill_id": "diagnosing-bugs",
+      "source": "matt-pocock",
+      "path": "skills/engineering/diagnosing-bugs/SKILL.md",
+      "roles": [
+        "developer",
+        "qa"
+      ],
+      "role_ids": [
+        "development-specialist",
+        "qa-specialist"
+      ],
+      "installed_path": ".harness/skills/curated/diagnosing-bugs/SKILL.md"
+    },
+    {
+      "skill_id": "domain-modeling",
+      "source": "matt-pocock",
+      "path": "skills/engineering/domain-modeling/SKILL.md",
+      "roles": [
+        "architect"
+      ],
+      "role_ids": [
+        "architecture-specialist"
+      ],
+      "installed_path": ".harness/skills/curated/domain-modeling/SKILL.md"
+    },
+    {
+      "skill_id": "grill-with-docs",
+      "source": "matt-pocock",
+      "path": "skills/engineering/grill-with-docs/SKILL.md",
+      "roles": [
+        "architect",
+        "backlog",
+        "challenger",
+        "security"
+      ],
+      "role_ids": [
+        "architecture-specialist",
+        "backlog-specialist",
+        "challenger-specialist",
+        "security-specialist"
+      ],
+      "installed_path": ".harness/skills/curated/grill-with-docs/SKILL.md"
+    },
+    {
+      "skill_id": "grill-me",
+      "source": "matt-pocock",
+      "path": "skills/productivity/grill-me/SKILL.md",
+      "roles": [
+        "master",
+        "architect",
+        "engineer",
+        "challenger"
+      ],
+      "role_ids": [
+        "orchestrator",
+        "architecture-specialist",
+        "engineering-specialist",
+        "challenger-specialist"
+      ],
+      "installed_path": ".harness/skills/curated/grill-me/SKILL.md"
+    },
+    {
+      "skill_id": "improve-codebase-architecture",
+      "source": "matt-pocock",
+      "path": "skills/engineering/improve-codebase-architecture/SKILL.md",
+      "roles": [
+        "architect",
+        "engineer"
+      ],
+      "role_ids": [
+        "architecture-specialist",
+        "engineering-specialist"
+      ],
+      "installed_path": ".harness/skills/curated/improve-codebase-architecture/SKILL.md"
+    },
+    {
+      "skill_id": "retro",
+      "source": "matt-pocock",
+      "path": "skills/engineering/retro/SKILL.md",
+      "roles": [
+        "master"
+      ],
+      "role_ids": [
+        "orchestrator"
+      ],
+      "installed_path": ".harness/skills/curated/retro/SKILL.md"
+    },
+    {
+      "skill_id": "to-spec",
+      "source": "matt-pocock",
+      "path": "skills/engineering/to-spec/SKILL.md",
+      "roles": [
+        "architect",
+        "backlog"
+      ],
+      "role_ids": [
+        "architecture-specialist",
+        "backlog-specialist"
+      ],
+      "installed_path": ".harness/skills/curated/to-spec/SKILL.md"
+    },
+    {
+      "skill_id": "agent-security-hardening",
+      "source": "ecc",
+      "path": "skills/agent-security-hardening/SKILL.md",
+      "roles": [
+        "security"
+      ],
+      "role_ids": [
+        "security-specialist"
+      ],
+      "installed_path": ".harness/skills/curated/agent-security-hardening/SKILL.md"
+    },
+    {
+      "skill_id": "security-review",
+      "source": "ecc",
+      "path": "skills/security-review/SKILL.md",
+      "roles": [
+        "security"
+      ],
+      "role_ids": [
+        "security-specialist"
+      ],
+      "installed_path": ".harness/skills/curated/security-review/SKILL.md"
+    },
+    {
+      "skill_id": "security-bounty-hunter",
+      "source": "ecc",
+      "path": "skills/security-bounty-hunter/SKILL.md",
+      "roles": [
+        "security"
+      ],
+      "role_ids": [
+        "security-specialist"
+      ],
+      "installed_path": ".harness/skills/curated/security-bounty-hunter/SKILL.md"
+    },
+    {
+      "skill_id": "web-perimeter-owasp-2025-audit",
+      "source": "ecc",
+      "path": "skills/web-perimeter-owasp-2025-audit/SKILL.md",
+      "roles": [
+        "security"
+      ],
+      "role_ids": [
+        "security-specialist"
+      ],
+      "installed_path": ".harness/skills/curated/web-perimeter-owasp-2025-audit/SKILL.md"
+    },
+    {
+      "skill_id": "cloud-infrastructure-security",
+      "source": "ecc",
+      "path": "skills/security-review/cloud-infrastructure-security.md",
+      "roles": [
+        "security"
+      ],
+      "role_ids": [
+        "security-specialist"
+      ],
+      "installed_path": ".harness/skills/curated/cloud-infrastructure-security/SKILL.md"
+    },
+    {
+      "skill_id": "production-audit",
+      "source": "ecc",
+      "path": "skills/production-audit/SKILL.md",
+      "roles": [
+        "security"
+      ],
+      "role_ids": [
+        "security-specialist"
+      ],
+      "installed_path": ".harness/skills/curated/production-audit/SKILL.md"
+    },
+    {
+      "skill_id": "sharp-edges",
+      "source": "trailofbits",
+      "license": "CC-BY-SA-4.0",
+      "path": "plugins/sharp-edges/skills/sharp-edges/SKILL.md",
+      "roles": [
+        "security"
+      ],
+      "role_ids": [
+        "security-specialist"
+      ],
+      "installed_path": ".harness/skills/curated/sharp-edges/SKILL.md"
+    },
+    {
+      "skill_id": "insecure-defaults",
+      "source": "trailofbits",
+      "license": "CC-BY-SA-4.0",
+      "path": "plugins/insecure-defaults/commands/audit.md",
+      "roles": [
+        "security"
+      ],
+      "role_ids": [
+        "security-specialist"
+      ],
+      "installed_path": ".harness/skills/curated/insecure-defaults/SKILL.md"
+    },
+    {
+      "skill_id": "supply-chain-risk-auditor",
+      "source": "trailofbits",
+      "license": "CC-BY-SA-4.0",
+      "path": "plugins/supply-chain-risk-auditor/skills/supply-chain-risk-auditor/SKILL.md",
+      "roles": [
+        "security"
+      ],
+      "role_ids": [
+        "security-specialist"
+      ],
+      "installed_path": ".harness/skills/curated/supply-chain-risk-auditor/SKILL.md"
+    },
+    {
+      "skill_id": "differential-review",
+      "source": "trailofbits",
+      "license": "CC-BY-SA-4.0",
+      "path": "plugins/differential-review/skills/differential-review/SKILL.md",
+      "roles": [
+        "security"
+      ],
+      "role_ids": [
+        "security-specialist"
+      ],
+      "installed_path": ".harness/skills/curated/differential-review/SKILL.md"
+    },
+    {
+      "skill_id": "api-design",
+      "source": "ecc",
+      "path": "skills/api-design/SKILL.md",
+      "roles": [
+        "architect",
+        "developer"
+      ],
+      "role_ids": [
+        "architecture-specialist",
+        "development-specialist"
+      ],
+      "installed_path": ".harness/skills/curated/api-design/SKILL.md"
+    },
+    {
+      "skill_id": "architecture-decision-records",
+      "source": "ecc",
+      "path": "skills/architecture-decision-records/SKILL.md",
+      "roles": [
+        "architect"
+      ],
+      "role_ids": [
+        "architecture-specialist"
+      ],
+      "installed_path": ".harness/skills/curated/architecture-decision-records/SKILL.md"
+    },
+    {
+      "skill_id": "backend-patterns",
+      "source": "ecc",
+      "path": "skills/backend-patterns/SKILL.md",
+      "roles": [
+        "developer",
+        "engineer"
+      ],
+      "role_ids": [
+        "development-specialist",
+        "engineering-specialist"
+      ],
+      "installed_path": ".harness/skills/curated/backend-patterns/SKILL.md"
+    },
+    {
+      "skill_id": "change-impact",
+      "source": "ecc",
+      "path": "skills/change-impact/SKILL.md",
+      "roles": [
+        "engineer",
+        "qa",
+        "challenger"
+      ],
+      "role_ids": [
+        "engineering-specialist",
+        "qa-specialist",
+        "challenger-specialist"
+      ],
+      "installed_path": ".harness/skills/curated/change-impact/SKILL.md"
+    },
+    {
+      "skill_id": "brownfield-retrospective",
+      "source": "ecc",
+      "path": "skills/brownfield-retrospective/SKILL.md",
+      "roles": [
+        "architect",
+        "engineer"
+      ],
+      "role_ids": [
+        "architecture-specialist",
+        "engineering-specialist"
+      ],
+      "installed_path": ".harness/skills/curated/brownfield-retrospective/SKILL.md"
+    },
+    {
+      "skill_id": "agent-eval",
+      "source": "ecc",
+      "path": "skills/agent-eval/SKILL.md",
+      "roles": [
+        "qa",
+        "release"
+      ],
+      "role_ids": [
+        "qa-specialist",
+        "release-readiness-specialist"
+      ],
+      "installed_path": ".harness/skills/curated/agent-eval/SKILL.md"
+    },
+    {
+      "skill_id": "frontend-patterns",
+      "source": "ecc",
+      "path": "skills/frontend-patterns/SKILL.md",
+      "roles": [
+        "engineer",
+        "developer",
+        "reviewer"
+      ],
+      "role_ids": [
+        "engineering-specialist",
+        "development-specialist",
+        "review-specialist"
+      ],
+      "installed_path": ".harness/skills/curated/frontend-patterns/SKILL.md"
+    },
+    {
+      "skill_id": "accessibility",
+      "source": "ecc",
+      "path": "skills/accessibility/SKILL.md",
+      "roles": [
+        "engineer",
+        "developer",
+        "reviewer"
+      ],
+      "role_ids": [
+        "engineering-specialist",
+        "development-specialist",
+        "review-specialist"
+      ],
+      "installed_path": ".harness/skills/curated/accessibility/SKILL.md"
+    },
+    {
+      "skill_id": "frontend-a11y",
+      "source": "ecc",
+      "path": "skills/frontend-a11y/SKILL.md",
+      "roles": [
+        "engineer",
+        "developer",
+        "reviewer"
+      ],
+      "role_ids": [
+        "engineering-specialist",
+        "development-specialist",
+        "review-specialist"
+      ],
+      "installed_path": ".harness/skills/curated/frontend-a11y/SKILL.md"
+    },
+    {
+      "skill_id": "e2e-testing",
+      "source": "ecc",
+      "path": "skills/e2e-testing/SKILL.md",
+      "roles": [
+        "developer",
+        "reviewer"
+      ],
+      "role_ids": [
+        "development-specialist",
+        "review-specialist"
+      ],
+      "installed_path": ".harness/skills/curated/e2e-testing/SKILL.md"
+    },
+    {
+      "skill_id": "ui-demo",
+      "source": "ecc",
+      "path": "skills/ui-demo/SKILL.md",
+      "roles": [
+        "developer"
+      ],
+      "role_ids": [
+        "development-specialist"
+      ],
+      "installed_path": ".harness/skills/curated/ui-demo/SKILL.md"
+    },
+    {
+      "skill_id": "frontend-design",
+      "source": "anthropics-skills",
+      "path": "skills/frontend-design/SKILL.md",
+      "roles": [
+        "engineer",
+        "developer",
+        "reviewer"
+      ],
+      "role_ids": [
+        "engineering-specialist",
+        "development-specialist",
+        "review-specialist"
+      ],
+      "installed_path": ".harness/skills/curated/frontend-design/SKILL.md"
+    },
+    {
+      "skill_id": "webapp-testing",
+      "source": "anthropics-skills",
+      "path": "skills/webapp-testing/SKILL.md",
+      "roles": [
+        "developer",
+        "reviewer"
+      ],
+      "role_ids": [
+        "development-specialist",
+        "review-specialist"
+      ],
+      "installed_path": ".harness/skills/curated/webapp-testing/SKILL.md"
+    },
+    {
+      "skill_id": "web-quality-seo",
+      "source": "addyosmani-web-quality-skills",
+      "path": "skills/web-quality-seo/SKILL.md",
+      "roles": [
+        "engineer",
+        "developer",
+        "reviewer"
+      ],
+      "role_ids": [
+        "engineering-specialist",
+        "development-specialist",
+        "review-specialist"
+      ],
+      "installed_path": ".harness/skills/curated/web-quality-seo/SKILL.md"
+    },
+    {
+      "skill_id": "product-brainstorming",
+      "source": "anthropic-pm",
+      "path": "skills/product-brainstorming/SKILL.md",
+      "roles": [
+        "product"
+      ],
+      "role_ids": [
+        "product-specialist"
+      ],
+      "installed_path": ".harness/skills/curated/product-brainstorming/SKILL.md"
+    },
+    {
+      "skill_id": "write-spec",
+      "source": "anthropic-pm",
+      "path": "skills/write-spec/SKILL.md",
+      "roles": [
+        "product"
+      ],
+      "role_ids": [
+        "product-specialist"
+      ],
+      "installed_path": ".harness/skills/curated/write-spec/SKILL.md"
+    },
+    {
+      "skill_id": "competitive-brief",
+      "source": "anthropic-pm",
+      "path": "skills/competitive-brief/SKILL.md",
+      "roles": [
+        "product"
+      ],
+      "role_ids": [
+        "product-specialist"
+      ],
+      "installed_path": ".harness/skills/curated/competitive-brief/SKILL.md"
+    },
+    {
+      "skill_id": "roadmap-management",
+      "source": "anthropic-pm",
+      "path": "skills/roadmap-update/SKILL.md",
+      "roles": [
+        "product"
+      ],
+      "role_ids": [
+        "product-specialist"
+      ],
+      "installed_path": ".harness/skills/curated/roadmap-management/SKILL.md"
+    },
+    {
+      "skill_id": "sprint-planning",
+      "source": "anthropic-pm",
+      "path": "skills/sprint-planning/SKILL.md",
+      "roles": [
+        "product"
+      ],
+      "role_ids": [
+        "product-specialist"
+      ],
+      "installed_path": ".harness/skills/curated/sprint-planning/SKILL.md"
+    },
+    {
+      "skill_id": "metrics-review",
+      "source": "anthropic-pm",
+      "path": "skills/metrics-review/SKILL.md",
+      "roles": [
+        "product"
+      ],
+      "role_ids": [
+        "product-specialist"
+      ],
+      "installed_path": ".harness/skills/curated/metrics-review/SKILL.md"
+    },
+    {
+      "skill_id": "user-research-synthesis",
+      "source": "anthropic-pm",
+      "path": "skills/synthesize-research/SKILL.md",
+      "roles": [
+        "product"
+      ],
+      "role_ids": [
+        "product-specialist"
+      ],
+      "installed_path": ".harness/skills/curated/user-research-synthesis/SKILL.md"
+    },
+    {
+      "skill_id": "stakeholder-comms",
+      "source": "anthropic-pm",
+      "path": "skills/stakeholder-update/SKILL.md",
+      "roles": [
+        "product"
+      ],
+      "role_ids": [
+        "product-specialist"
+      ],
+      "installed_path": ".harness/skills/curated/stakeholder-comms/SKILL.md"
+    }
+  ]
+}

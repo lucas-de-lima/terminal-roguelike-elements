@@ -1,0 +1,10 @@
+# HARNESS:START
+.harness/runs/
+.harness-local/
+# HARNESS:END
+
+# Build & local artifacts
+*.exe
+dist/
+coverage.out
+.env*

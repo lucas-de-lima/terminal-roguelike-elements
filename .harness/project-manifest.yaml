@@ -1,0 +1,18 @@
+schema_version: 2
+harness_version: "1.5.1"
+onboarding_status: completed
+work_mode: delivery
+working_title: "terminal-roguelike-elements"
+project_slug: "terminal-roguelike-elements"
+project_name_status: provisional
+local_runtime_mode: full_local
+git_status: initialized
+remote_repo: "git@github.com:lucas-de-lima/terminal-roguelike-elements.git"
+language:
+  docs_language: "pt-BR"
+  code_language: "pt-BR"
+circuit_breakers:
+  max_challenge_rounds: 2
+  max_review_rounds: 2
+  max_subagent_calls_per_story: 10
+  low_debt_cap: 10
