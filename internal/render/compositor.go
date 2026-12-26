@@ -190,15 +190,15 @@ func (c *Compositor) ComporFrame(motor *jogo.Motor, largura, altura int, fpsAlvo
 					fatorLuz = CalcularFatorLuz(mx-jogador.X, my-jogador.Y, raioEfetivo)
 				}
 
-				// Destaque visual para o ponto do Boss quando visivel.
-				if vis == jogo.VisibilidadeVisivel && mx == mapa.BossPonto.X && my == mapa.BossPonto.Y {
+				// Destaque visual para o ponto do Boss quando visivel e Portal ainda fechado.
+				if !motor.PortalAberto() && vis == jogo.VisibilidadeVisivel && mx == mapa.BossPonto.X && my == mapa.BossPonto.Y {
 					fgBoss := AplicarIluminacao(c.hud.boss, vis, fatorLuz, pb.ambiente)
 					c.buffer.DefinirCelula(vx, telaY, '❖', fgBoss, pb.fundoChao, EstiloNegrito)
 					continue
 				}
 
 				cel := mapa.CelulaEm(mx, my)
-				runa, fgBase, bgBase, estilo := c.resolverCelula(cel, mx, my, vis, pb, tempoSeg)
+				runa, fgBase, bgBase, estilo := c.resolverCelula(cel, mx, my, vis, motor.PortalAberto(), pb, tempoSeg)
 
 				fg := AplicarIluminacao(fgBase, vis, fatorLuz, pb.ambiente)
 				bg := pb.ambiente
@@ -218,13 +218,13 @@ func (c *Compositor) ComporFrame(motor *jogo.Motor, largura, altura int, fpsAlvo
 
 	// Rodape discreto (linha altura-1).
 	if altura >= 2 {
-		c.renderizarHUDInferior(motor, altura-1)
+		c.renderizarHUDInferior(motor, altura-1, tempoSeg)
 	}
 
 	return c.buffer.Renderizar()
 }
 
-func (c *Compositor) resolverCelula(cel jogo.TipoCelula, mx, my int, vis jogo.EstadoVisibilidade, pb *paletaBioma, tempoSeg float64) (rune, RGB, RGB, Estilo) {
+func (c *Compositor) resolverCelula(cel jogo.TipoCelula, mx, my int, vis jogo.EstadoVisibilidade, portalAberto bool, pb *paletaBioma, tempoSeg float64) (rune, RGB, RGB, Estilo) {
 	switch cel {
 	case jogo.CelulaParede:
 		return '█', pb.parede, pb.ambiente, EstiloNenhum
@@ -243,6 +243,9 @@ func (c *Compositor) resolverCelula(cel jogo.TipoCelula, mx, my int, vis jogo.Es
 	case jogo.CelulaBau:
 		return '■', c.hud.bau, pb.fundoChao, EstiloNegrito
 	case jogo.CelulaPortal:
+		if !portalAberto {
+			return '·', pb.chao, pb.fundoChao, EstiloNenhum
+		}
 		if vis == jogo.VisibilidadeVisivel {
 			return '◈', c.shimmerPortal.Amostrar(mx, my, tempoSeg, 1.1), pb.fundoChao, EstiloNegrito
 		}
@@ -299,15 +302,22 @@ func (c *Compositor) renderizarHUDSuperior(motor *jogo.Motor, fpsAlvo int, tempo
 	c.buffer.EscreverTexto(col, 0, hpTxt, c.hud.textoBarra, c.hud.fundoBarra, EstiloNenhum)
 	col += len([]rune(hpTxt)) + 2
 
-	// Bussola direcional para o Boss (setas 1-coluna deterministas).
-	seta, dist := bussolaBoss(jogador.X, jogador.Y, mapa.BossPonto.X, mapa.BossPonto.Y)
-	bossTxt := fmt.Sprintf("Boss: %c %dm", seta, dist)
-	c.buffer.EscreverTexto(col, 0, bossTxt, c.hud.boss, c.hud.fundoBarra, EstiloNegrito)
+	// Bussola direcional para o Boss (ou Portal aberto apos derrotar o Boss).
+	var bussolaTxt string
+	if motor.PortalAberto() {
+		seta, dist := bussolaBoss(jogador.X, jogador.Y, mapa.PortalPonto.X, mapa.PortalPonto.Y)
+		bussolaTxt = fmt.Sprintf("Portal: %c %dm", seta, dist)
+		c.buffer.EscreverTexto(col, 0, bussolaTxt, c.shimmerPortal.Amostrar(col, 0, tempoSeg, 0.9), c.hud.fundoBarra, EstiloNegrito)
+	} else {
+		seta, dist := bussolaBoss(jogador.X, jogador.Y, mapa.BossPonto.X, mapa.BossPonto.Y)
+		bussolaTxt = fmt.Sprintf("Boss: %c %dm", seta, dist)
+		c.buffer.EscreverTexto(col, 0, bussolaTxt, c.hud.boss, c.hud.fundoBarra, EstiloNegrito)
+	}
 
 	// FPS alinhado a direita.
 	fpsTxt := fmt.Sprintf("FPS:%d ", fpsAlvo)
 	fpsCol := c.buffer.Largura() - len([]rune(fpsTxt))
-	if fpsCol > col+len([]rune(bossTxt))+1 {
+	if fpsCol > col+len([]rune(bussolaTxt))+1 {
 		c.buffer.EscreverTexto(fpsCol, 0, fpsTxt, c.hud.textoDiscreto, c.hud.fundoBarra, EstiloNenhum)
 	}
 }
@@ -378,7 +388,7 @@ func (c *Compositor) renderizarTelegrafiasEInimigos(motor *jogo.Motor, camX, cam
 	}
 }
 
-func (c *Compositor) renderizarHUDInferior(motor *jogo.Motor, y int) {
+func (c *Compositor) renderizarHUDInferior(motor *jogo.Motor, y int, tempoSeg float64) {
 	c.preencherLinha(y, c.hud.fundoBarra)
 	j := motor.Jogador()
 	col := 1
@@ -402,6 +412,37 @@ func (c *Compositor) renderizarHUDInferior(motor *jogo.Motor, y int) {
 	c.buffer.EscreverTexto(col, y, pocaoTxt, c.hud.hpCheio, c.hud.fundoBarra, EstiloNegrito)
 	col += len([]rune(pocaoTxt))
 
+	// Nivel + barra de XP compacta com shimmer elemental (fecha TD-009) + Ouro.
+	nvTxt := fmt.Sprintf("| Nv.%d ", j.Nivel)
+	c.buffer.EscreverTexto(col, y, nvTxt, c.hud.textoBarra, c.hud.fundoBarra, EstiloNenhum)
+	col += len([]rune(nvTxt))
+
+	idxElem := int(j.Elemento)
+	if idxElem < 0 || idxElem >= len(c.shimmersElemento) {
+		idxElem = 0
+	}
+	shimmerXP := &c.shimmersElemento[idxElem]
+	const larguraBarraXP = 6
+	xpCheios := 0
+	if j.XPProximoNivel > 0 && j.XP > 0 {
+		xpCheios = (j.XP * larguraBarraXP) / j.XPProximoNivel
+		if xpCheios > larguraBarraXP {
+			xpCheios = larguraBarraXP
+		}
+	}
+	for i := 0; i < larguraBarraXP; i++ {
+		if i < xpCheios {
+			c.buffer.DefinirCelula(col+i, y, '█', shimmerXP.Amostrar(col+i, y, tempoSeg, 0.75), c.hud.fundoBarra, EstiloNenhum)
+		} else {
+			c.buffer.DefinirCelula(col+i, y, '░', c.hud.hpVazio, c.hud.fundoBarra, EstiloNenhum)
+		}
+	}
+	col += larguraBarraXP + 1
+
+	ouroTxt := fmt.Sprintf("$%d ", j.Ouro)
+	c.buffer.EscreverTexto(col, y, ouroTxt, c.hud.bau, c.hud.fundoBarra, EstiloNegrito)
+	col += len([]rune(ouroTxt))
+
 	// Badges de status ativos (Escudo / Regeneracao).
 	if j.Escudo > 0 {
 		escTxt := fmt.Sprintf("[ESC:%d] ", j.Escudo)
@@ -414,7 +455,7 @@ func (c *Compositor) renderizarHUDInferior(motor *jogo.Motor, y int) {
 		col += len([]rune(regTxt))
 	}
 
-	infoTxt := fmt.Sprintf("| %s | [Espaço]Atq [Q]Sair ", j.Titulo)
+	infoTxt := "| [Espaço]Atq [Q]Sair "
 	c.buffer.EscreverTexto(col, y, infoTxt, c.hud.textoDiscreto, c.hud.fundoBarra, EstiloNenhum)
 }
 

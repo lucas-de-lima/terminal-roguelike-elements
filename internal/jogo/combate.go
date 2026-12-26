@@ -188,6 +188,15 @@ func (m *Motor) aplicarDanoNoJogador(dano int, elem ElementoID, mult float64, ti
 		MultiplicadorElem: mult,
 		Elemento:          elem,
 	})
+	if m.jogador.HP <= 0 && m.estado == EstadoExploracao {
+		m.estado = EstadoGameOver
+		m.eventosTick = append(m.eventosTick, Evento{
+			Tipo:     EventoGameOver,
+			X:        m.jogador.X,
+			Y:        m.jogador.Y,
+			Elemento: m.jogador.Elemento,
+		})
+	}
 }
 
 func (m *Motor) dispararHabilidade(hab Habilidade) {
@@ -255,6 +264,11 @@ func (m *Motor) dispararHabilidade(hab Habilidade) {
 			m.jogador.Y = ny
 		}
 		m.mapa.AtualizarVisibilidade(m.jogador.X, m.jogador.Y, m.raioVisao)
+		m.coletarBauSePresente()
+		m.verificarEntradaPortal()
+		if m.estado != EstadoExploracao {
+			return
+		}
 		if alvoPrincipal != nil && alvoPrincipal.Vivo && distEuclidiana(m.jogador.X, m.jogador.Y, alvoPrincipal.X, alvoPrincipal.Y) <= 2.2 {
 			alvos = append(alvos, alvoPrincipal)
 		} else {
@@ -377,6 +391,7 @@ func (m *Motor) aplicarDanoEmInimigo(alvo *Inimigo, dano int, crit bool, multEle
 			Elemento: alvo.Elemento,
 			AlvoID:   alvo.ID,
 		})
+		m.processarAbateInimigo(alvo)
 	}
 }
 

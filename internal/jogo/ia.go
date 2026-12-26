@@ -204,6 +204,9 @@ func buscarCelulaLivreProxima(mapa *Mapa, cx, cy int, ocupado func(int, int) boo
 
 func (m *Motor) atualizarInimigos(dt time.Duration) {
 	for i := range m.inimigos {
+		if m.estado != EstadoExploracao {
+			break
+		}
 		in := &m.inimigos[i]
 		if !in.Vivo {
 			continue
