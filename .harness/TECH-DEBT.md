@@ -13,3 +13,4 @@
 | TD-006 | US-02 | `internal/render/buffer_test.go:90` | LOW | open | Faixa `0x2700..0x27BF` em `buffer_test.go` inclui glifos autorizados `✦`/`❖`; alinhar com `shimmer_test.go:104`. |
 | TD-007 | US-02 | `internal/jogo/mapa.go:489-497` | LOW | open | `garantirConectividade` pode sobrescrever baú anterior se corredor posterior cruzar sua coordenada; restaurar baús em loop separado. |
 | TD-008 | US-02 | `internal/jogo/mapa_test.go:44-63` | LOW | open | Adicionar teste negativo isolando artificialmente baú/Boss para comprovar `ValidarConectividade == false` antes da cura. |
+| TD-009 | US-05 | `internal/render/compositor.go:254-308` | LOW | open | Barra de XP com shimmer e contador de ouro no HUD dependem de `Jogador.XP`/`Jogador.Ouro` — fechar na US-06. |
