@@ -141,16 +141,18 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			dt = jogo.DtMaximo
 		}
 
-		// Relogio visual sempre avanca para manter shimmer vivo mesmo em telas pausadas.
+		// Relogio visual e VFX sempre avancam para manter shimmer/particulas vivos.
 		a.tempoVisual += dt
+		a.compositor.AtualizarVFX(dt)
 
-		if !a.viewportPequeno && !a.avisoTerminalLegado {
+		if !a.viewportPequeno && !a.avisoTerminalLegado && !a.compositor.HitstopAtivo() {
 			var acao jogo.Acao
 			tipoPendente := a.input.TipoPendente()
 			if tipoPendente != jogo.AcaoNenhuma && (!jogo.EhAcaoMovimento(tipoPendente) || a.motor.Jogador().CooldownPasso <= dt) {
 				acao = a.input.Consumir(a.agora())
 			}
-			a.motor.Avancar(dt, acao)
+			eventos := a.motor.Avancar(dt, acao)
+			a.compositor.ProcessarEventos(eventos)
 		}
 
 		return a, agendarTick(a.intervaloTick)

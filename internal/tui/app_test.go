@@ -371,3 +371,50 @@ func TestTeclasCombateEPocaoDuranteCooldownPasso(t *testing.T) {
 		t.Fatalf("tecla 'h' deveria traduzir para AcaoUsarPocao, obtido (%v, %v)", acaoH, ok)
 	}
 }
+
+func TestAppHitstopPausaSimulacaoMasMantemTempoVisualEInput(t *testing.T) {
+	t0 := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	agora := t0
+
+	app := NovaApp(ConfigApp{
+		FPS:               30,
+		Seed:              42,
+		TrueColor:         true,
+		IniciarExploracao: true,
+		Agora:             func() time.Time { return agora },
+	})
+	app.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	app.Update(MsgTick(agora))
+
+	// Disparar evento de abate para ativar hitstop (~55ms).
+	j := app.Motor().Jogador()
+	app.compositor.ProcessarEventos([]jogo.Evento{
+		{Tipo: jogo.EventoInimigoAbatido, X: j.X + 1, Y: j.Y, Elemento: jogo.ElementoFogo},
+	})
+	if !app.compositor.HitstopAtivo() {
+		t.Fatalf("esperado hitstop ativo apos EventoInimigoAbatido")
+	}
+
+	tempoSimAntes := app.Motor().TempoSimulado()
+	tempoVisAntes := app.tempoVisual
+
+	// Registrar movimento durante hitstop e avancar 30ms (ainda em hitstop).
+	agora = agora.Add(30 * time.Millisecond)
+	app.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'s'}})
+	app.Update(MsgTick(agora))
+
+	if app.Motor().TempoSimulado() != tempoSimAntes {
+		t.Fatalf("durante hitstop TempoSimulado deveria permanecer pausado")
+	}
+	if app.tempoVisual <= tempoVisAntes {
+		t.Fatalf("durante hitstop tempoVisual deveria continuar avancando")
+	}
+
+	// Apos mais 35ms (total 65ms > 55ms), hitstop encerra e o input preservado executa!
+	agora = agora.Add(35 * time.Millisecond)
+	app.Update(MsgTick(agora))
+	if app.Motor().Jogador().Y != j.Y+1 {
+		t.Fatalf("input preservado durante hitstop deveria executar ao fim do hitstop; esperado Y=%d, obtido Y=%d",
+			j.Y+1, app.Motor().Jogador().Y)
+	}
+}

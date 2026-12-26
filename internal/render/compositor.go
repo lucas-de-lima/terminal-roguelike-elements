@@ -91,17 +91,45 @@ type Compositor struct {
 	hud               paletaHUD
 	shimmerUltrathink GradienteShimmer
 	shimmerPortal     GradienteShimmer
+	shimmersElemento  [5]GradienteShimmer
+	vfx               *SistemaVFX
 }
 
-// NovoCompositor inicializa um compositor com BufferCelulas e LUTs de shimmer pre-alocados.
+// NovoCompositor inicializa um compositor com BufferCelulas, LUTs de shimmer e SistemaVFX pre-alocados.
 func NovoCompositor(largura, altura int) *Compositor {
+	var shimmersElem [5]GradienteShimmer
+	for _, eid := range jogo.TodosElementos() {
+		shimmersElem[int(eid)] = ShimmerElemento(eid)
+	}
 	return &Compositor{
 		buffer:            NovoBufferCelulas(largura, altura),
 		paletas:           paletasBiomasPadrao(),
 		hud:               paletaHUDPadrao(),
 		shimmerUltrathink: ShimmerUltrathink(),
 		shimmerPortal:     ShimmerPortal(),
+		shimmersElemento:  shimmersElem,
+		vfx:               NovoSistemaVFX(false),
 	}
+}
+
+// ProcessarEventos alimenta o SistemaVFX com o Event Stream do tick atual.
+func (c *Compositor) ProcessarEventos(eventos []jogo.Evento) {
+	c.vfx.ProcessarEventos(eventos)
+}
+
+// AtualizarVFX avanca particulas, dano flutuante, screen shake e hitstop.
+func (c *Compositor) AtualizarVFX(dt time.Duration) {
+	c.vfx.Atualizar(dt)
+}
+
+// HitstopAtivo informa se o congelamento tatil breve de impacto esta ativo.
+func (c *Compositor) HitstopAtivo() bool {
+	return c.vfx.HitstopAtivo()
+}
+
+// DefinirFallbackGeometrico alterna entre particulas Braille e fallback geometrico (· ∙ • ✦).
+func (c *Compositor) DefinirFallbackGeometrico(ativo bool) {
+	c.vfx.ModoFallbackGeometrico = ativo
 }
 
 // ComporFrame renderiza a barra HUD superior, o viewport iluminado com nevoa e shimmer, e o rodape.
@@ -126,11 +154,12 @@ func (c *Compositor) ComporFrame(motor *jogo.Motor, largura, altura int, fpsAlvo
 	// HUD compacto superior (linha 0) direto no BufferCelulas.
 	c.renderizarHUDSuperior(motor, fpsAlvo, tempoSeg)
 
-	// Viewport do mapa (linhas 1 .. altura-2) com iluminacao radial e nevoa de guerra.
+	// Viewport do mapa (linhas 1 .. altura-2) com iluminacao radial, nevoa de guerra e screen shake seguro.
 	alturaViewport := altura - 2
 	if alturaViewport > 0 {
-		camX := jogador.X - largura/2
-		camY := jogador.Y - alturaViewport/2
+		shakeX, shakeY := c.vfx.OffsetShake(tempoSeg)
+		camX := jogador.X - largura/2 + shakeX
+		camY := jogador.Y - alturaViewport/2 + shakeY
 		raioEfetivo := RaioComPulso(float64(jogo.RaioVisaoPadrao), tempoSeg)
 
 		for vy := 0; vy < alturaViewport; vy++ {
@@ -182,6 +211,9 @@ func (c *Compositor) ComporFrame(motor *jogo.Motor, largura, altura int, fpsAlvo
 
 		// Renderizar celulas telegrafadas (aviso pulsante de ataque inimigo) e inimigos vivos visiveis.
 		c.renderizarTelegrafiasEInimigos(motor, camX, camY, largura, alturaViewport, pb, tempoSeg)
+
+		// Renderizar particulas Braille/geometricas e numeros flutuantes dentro do viewport.
+		c.vfx.Renderizar(c.buffer, camX, camY, largura, alturaViewport, pb.ambiente)
 	}
 
 	// Rodape discreto (linha altura-1).
@@ -235,9 +267,15 @@ func (c *Compositor) renderizarHUDSuperior(motor *jogo.Motor, fpsAlvo int, tempo
 	EscreverTextoShimmer(c.buffer, col, 0, nomeBioma, &c.shimmerUltrathink, c.hud.fundoBarra, EstiloNegrito, tempoSeg)
 	col += len([]rune(nomeBioma)) + 2
 
-	// Barra de HP compacta.
+	// Barra de HP compacta com shimmer elemental 24-bit.
 	c.buffer.EscreverTexto(col, 0, "HP ", c.hud.textoDiscreto, c.hud.fundoBarra, EstiloNenhum)
 	col += 3
+
+	idxElem := int(jogador.Elemento)
+	if idxElem < 0 || idxElem >= len(c.shimmersElemento) {
+		idxElem = 0
+	}
+	shimmerHP := &c.shimmersElemento[idxElem]
 
 	const larguraBarraHP = 10
 	cheios := 0
@@ -249,7 +287,8 @@ func (c *Compositor) renderizarHUDSuperior(motor *jogo.Motor, fpsAlvo int, tempo
 	}
 	for i := 0; i < larguraBarraHP; i++ {
 		if i < cheios {
-			c.buffer.DefinirCelula(col+i, 0, '█', c.hud.hpCheio, c.hud.fundoBarra, EstiloNenhum)
+			corBarra := shimmerHP.Amostrar(col+i, 0, tempoSeg, 0.75)
+			c.buffer.DefinirCelula(col+i, 0, '█', corBarra, c.hud.fundoBarra, EstiloNenhum)
 		} else {
 			c.buffer.DefinirCelula(col+i, 0, '░', c.hud.hpVazio, c.hud.fundoBarra, EstiloNenhum)
 		}
@@ -342,16 +381,41 @@ func (c *Compositor) renderizarTelegrafiasEInimigos(motor *jogo.Motor, camX, cam
 func (c *Compositor) renderizarHUDInferior(motor *jogo.Motor, y int) {
 	c.preencherLinha(y, c.hud.fundoBarra)
 	j := motor.Jogador()
-	habStatus := func(slot int) string {
+	col := 1
+
+	// Indicadores geometricos de cooldown (◆ pronto / ◇ recarregando).
+	corElem := CorElemento(j.Elemento)
+	for slot := 0; slot < 3; slot++ {
 		cd := j.CooldownHabilidades[slot]
 		if cd <= 0 {
-			return fmt.Sprintf("[%d]", slot+1)
+			tag := fmt.Sprintf("◆%d ", slot+1)
+			c.buffer.EscreverTexto(col, y, tag, corElem, c.hud.fundoBarra, EstiloNegrito)
+			col += len([]rune(tag))
+		} else {
+			tag := fmt.Sprintf("◇%d:%.0fs ", slot+1, math.Ceil(cd.Seconds()))
+			c.buffer.EscreverTexto(col, y, tag, c.hud.textoDiscreto, c.hud.fundoBarra, EstiloNenhum)
+			col += len([]rune(tag))
 		}
-		return fmt.Sprintf("[%d:%.0fs]", slot+1, math.Ceil(cd.Seconds()))
 	}
-	rodape := fmt.Sprintf(" %s | [Espaço]Atq %s%s%s [H]x%d | [Q]Sair ",
-		j.Titulo, habStatus(0), habStatus(1), habStatus(2), j.Pocoes)
-	c.buffer.EscreverTexto(0, y, rodape, c.hud.textoDiscreto, c.hud.fundoBarra, EstiloNenhum)
+
+	pocaoTxt := fmt.Sprintf("| [H]x%d ", j.Pocoes)
+	c.buffer.EscreverTexto(col, y, pocaoTxt, c.hud.hpCheio, c.hud.fundoBarra, EstiloNegrito)
+	col += len([]rune(pocaoTxt))
+
+	// Badges de status ativos (Escudo / Regeneracao).
+	if j.Escudo > 0 {
+		escTxt := fmt.Sprintf("[ESC:%d] ", j.Escudo)
+		c.buffer.EscreverTexto(col, y, escTxt, c.hud.bau, c.hud.fundoBarra, EstiloNegrito)
+		col += len([]rune(escTxt))
+	}
+	if j.TempoRegenAgua > 0 {
+		regTxt := "[REG] "
+		c.buffer.EscreverTexto(col, y, regTxt, c.hud.hpCheio, c.hud.fundoBarra, EstiloNegrito)
+		col += len([]rune(regTxt))
+	}
+
+	infoTxt := fmt.Sprintf("| %s | [Espaço]Atq [Q]Sair ", j.Titulo)
+	c.buffer.EscreverTexto(col, y, infoTxt, c.hud.textoDiscreto, c.hud.fundoBarra, EstiloNenhum)
 }
 
 func (c *Compositor) preencherLinha(y int, bg RGB) {

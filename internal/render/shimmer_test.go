@@ -140,8 +140,15 @@ func TestCompositorHUDCompactoBiomasEBussolaSemEmojis(t *testing.T) {
 }
 
 func BenchmarkRenderFrame(b *testing.B) {
-	motor := jogo.NovaRun(jogo.ConfigRun{Seed: 42})
+	motor := jogo.NovaRun(jogo.ConfigRun{Seed: 42, Classe: jogo.ClasseMago, Elemento: jogo.ElementoRaio})
 	comp := NovoCompositor(120, 40)
+	j := motor.Jogador()
+	// Ativar particulas, dano flutuante e screen shake para benchmark realista.
+	comp.ProcessarEventos([]jogo.Evento{
+		{Tipo: jogo.EventoAtaqueExecutado, OrigemX: j.X, OrigemY: j.Y, X: j.X + 3, Y: j.Y, Elemento: jogo.ElementoRaio},
+		{Tipo: jogo.EventoDanoCausado, X: j.X + 2, Y: j.Y, Valor: 42, Critico: true, MultiplicadorElem: 1.30, Elemento: jogo.ElementoRaio},
+		{Tipo: jogo.EventoInimigoAbatido, X: j.X + 2, Y: j.Y, Elemento: jogo.ElementoTerra},
+	})
 	// Warmup para estabilizar capacidade do buffer.
 	frame := comp.ComporFrame(motor, 120, 40, 30, 0)
 	b.ReportMetric(float64(len(frame)), "bytes/frame")
