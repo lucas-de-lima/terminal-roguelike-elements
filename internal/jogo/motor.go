@@ -53,19 +53,31 @@ type Acao struct {
 
 // ConfigRun configura os parametros iniciais de uma run deterministica.
 type ConfigRun struct {
-	Seed        uint64
-	LarguraMapa int
-	AlturaMapa  int
+	Seed          uint64
+	LarguraMapa   int
+	AlturaMapa    int
+	Classe        ClasseID
+	Elemento      ElementoID
+	IniciarNoMenu bool
 }
 
 // Jogador representa o estado atual do personagem controlado pelo jogador.
 type Jogador struct {
-	X             int
-	Y             int
-	Direcao       Direcao
-	CooldownPasso time.Duration
-	HP            int
-	HPMax         int
+	X                 int
+	Y                 int
+	Direcao           Direcao
+	CooldownPasso     time.Duration
+	CooldownPassoBase time.Duration
+	Classe            ClasseID
+	Elemento          ElementoID
+	Titulo            string
+	HP                int
+	HPMax             int
+	Ataque            int
+	Defesa            int
+	Critico           float64
+	AtaqueBasico      Habilidade
+	Habilidades       [3]Habilidade
 }
 
 // Motor encapsula toda a simulacao headless deterministica de uma run.
@@ -101,25 +113,57 @@ func NovaRun(cfg ConfigRun) *Motor {
 	mapa := GerarMapa(rng, ordem[0], 1, largura, altura)
 	mapa.AtualizarVisibilidade(mapa.SpawnX, mapa.SpawnY, RaioVisaoPadrao)
 
+	estadoInicial := EstadoExploracao
+	if cfg.IniciarNoMenu {
+		estadoInicial = EstadoMenu
+	}
+
+	ficha := ComporCombinacao(cfg.Classe, cfg.Elemento)
+
 	return &Motor{
 		rng:         rng,
 		seed:        cfg.Seed,
-		estado:      EstadoExploracao,
+		estado:      estadoInicial,
 		ordemBiomas: ordem,
 		andarAtual:  1,
 		larguraMapa: largura,
 		alturaMapa:  altura,
 		raioVisao:   RaioVisaoPadrao,
 		mapa:        mapa,
-		jogador: Jogador{
-			X:       mapa.SpawnX,
-			Y:       mapa.SpawnY,
-			Direcao: DirecaoSul,
-			HP:      100,
-			HPMax:   100,
-		},
+		jogador:     novoJogadorDeFicha(ficha, mapa.SpawnX, mapa.SpawnY),
 		eventosTick: make([]Evento, 0, 8),
 	}
+}
+
+func novoJogadorDeFicha(ficha FichaCombinacao, x, y int) Jogador {
+	cdBase := ficha.CooldownPasso
+	if cdBase <= 0 {
+		cdBase = CooldownPassoPadrao
+	}
+	return Jogador{
+		X:                 x,
+		Y:                 y,
+		Direcao:           DirecaoSul,
+		CooldownPassoBase: cdBase,
+		Classe:            ficha.Classe.ID,
+		Elemento:          ficha.Elemento.ID,
+		Titulo:            ficha.Titulo,
+		HP:                ficha.HPMax,
+		HPMax:             ficha.HPMax,
+		Ataque:            ficha.Ataque,
+		Defesa:            ficha.Defesa,
+		Critico:           ficha.Critico,
+		AtaqueBasico:      ficha.AtaqueBasico,
+		Habilidades:       ficha.Habilidades,
+	}
+}
+
+// IniciarExploracao aplica a combinacao Classe x Elemento escolhida no Menu e inicia o 1o andar.
+func (m *Motor) IniciarExploracao(classe ClasseID, elemento ElementoID) {
+	ficha := ComporCombinacao(classe, elemento)
+	m.jogador = novoJogadorDeFicha(ficha, m.mapa.SpawnX, m.mapa.SpawnY)
+	m.estado = EstadoExploracao
+	m.mapa.AtualizarVisibilidade(m.jogador.X, m.jogador.Y, m.raioVisao)
 }
 
 // AvancarAndar desce para o proximo andar com o proximo bioma distinto da run.
@@ -201,7 +245,11 @@ func (m *Motor) aplicarMovimento(tipo TipoAcao) {
 
 	m.jogador.X = novoX
 	m.jogador.Y = novoY
-	m.jogador.CooldownPasso = CooldownPassoPadrao
+	cdPasso := m.jogador.CooldownPassoBase
+	if cdPasso <= 0 {
+		cdPasso = CooldownPassoPadrao
+	}
+	m.jogador.CooldownPasso = cdPasso
 	m.passos++
 	m.mapa.AtualizarVisibilidade(m.jogador.X, m.jogador.Y, m.raioVisao)
 	m.eventosTick = append(m.eventosTick, Evento{

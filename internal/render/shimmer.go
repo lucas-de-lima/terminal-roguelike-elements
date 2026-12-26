@@ -2,8 +2,11 @@ package render
 
 import (
 	"math"
+	"strings"
 
 	"github.com/lucasb-eyer/go-colorful"
+
+	"rogue-like/internal/jogo"
 )
 
 const TamanhoLUTShimmer = 64
@@ -120,5 +123,76 @@ func EscreverTextoShimmer(buf *BufferCelulas, x, y int, texto string, grad *Grad
 			buf.DefinirCelula(col, y, r, fg, bg, estilo)
 		}
 		col++
+	}
+}
+
+// RenderizarTextoShimmerANSI serializa uma linha de texto com shimmer 24-bit sanitizado
+// para cabecalhos em telas/modais pausados (Menu, Vitoria, Game Over).
+func RenderizarTextoShimmerANSI(texto string, grad *GradienteShimmer, tempoSeg float64) string {
+	if grad == nil {
+		padrao := ShimmerUltrathink()
+		grad = &padrao
+	}
+	var sb strings.Builder
+	sb.Grow(len(texto) * 24)
+	sb.WriteString("\x1b[1m")
+	col := 0
+	for _, r := range texto {
+		fg := grad.Amostrar(col, 0, tempoSeg, 0.85)
+		sb.WriteString("\x1b[38;2;")
+		escreverUint8(&sb, fg.R)
+		sb.WriteByte(';')
+		escreverUint8(&sb, fg.G)
+		sb.WriteByte(';')
+		escreverUint8(&sb, fg.B)
+		sb.WriteByte('m')
+		sb.WriteRune(SanitizarRuna(r))
+		col++
+	}
+	sb.WriteString("\x1b[0m")
+	return sb.String()
+}
+
+// CorElemento retorna a cor 24-bit assinatura de cada um dos 5 elementos.
+func CorElemento(id jogo.ElementoID) RGB {
+	switch id {
+	case jogo.ElementoVento:
+		return RGB{R: 126, G: 242, B: 196}
+	case jogo.ElementoRaio:
+		return RGB{R: 255, G: 224, B: 92}
+	case jogo.ElementoTerra:
+		return RGB{R: 214, G: 162, B: 96}
+	case jogo.ElementoAgua:
+		return RGB{R: 96, G: 198, B: 255}
+	default:
+		return RGB{R: 255, G: 112, B: 68}
+	}
+}
+
+// ShimmerElemento retorna o gradiente animado 24-bit correspondente ao elemento escolhido.
+func ShimmerElemento(id jogo.ElementoID) GradienteShimmer {
+	switch id {
+	case jogo.ElementoVento:
+		return NovoGradienteShimmer(
+			RGB{R: 88, G: 228, B: 176},
+			RGB{R: 186, G: 255, B: 232},
+			RGB{R: 72, G: 198, B: 214},
+		)
+	case jogo.ElementoRaio:
+		return NovoGradienteShimmer(
+			RGB{R: 255, G: 214, B: 68},
+			RGB{R: 255, G: 250, B: 184},
+			RGB{R: 164, G: 132, B: 255},
+		)
+	case jogo.ElementoTerra:
+		return NovoGradienteShimmer(
+			RGB{R: 182, G: 124, B: 66},
+			RGB{R: 236, G: 188, B: 108},
+			RGB{R: 138, G: 168, B: 92},
+		)
+	case jogo.ElementoAgua:
+		return ShimmerGlacial()
+	default:
+		return ShimmerLava()
 	}
 }
