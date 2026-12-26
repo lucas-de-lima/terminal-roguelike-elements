@@ -121,6 +121,15 @@ func (v *SistemaVFX) ProcessarEventos(eventos []jogo.Evento) {
 			corCura := RGB{R: 88, G: 246, B: 148}
 			v.emitirExplosao(float64(ev.X), float64(ev.Y), corCura, 12, 3.2)
 			v.adicionarTexto(float64(ev.X), float64(ev.Y)-0.5, fmt.Sprintf("+%d", ev.Valor), corCura, true, 0.95)
+
+		case jogo.EventoBauAberto:
+			corOuro := RGB{R: 255, G: 214, B: 84}
+			v.emitirExplosao(float64(ev.X), float64(ev.Y), corOuro, 16, 4.5)
+			v.adicionarTexto(float64(ev.X), float64(ev.Y)-0.5, fmt.Sprintf("+$%d", ev.Valor), corOuro, true, 0.95)
+
+		case jogo.EventoSubiuNivel, jogo.EventoPortalAberto:
+			corArcano := RGB{R: 132, G: 224, B: 255}
+			v.emitirExplosao(float64(ev.X), float64(ev.Y), corArcano, 22, 6.0)
 		}
 	}
 }

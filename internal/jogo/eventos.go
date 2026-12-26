@@ -15,6 +15,11 @@ const (
 	EventoInimigoAbatido
 	EventoTelegrafia
 	EventoDanoPerigo
+	EventoBauAberto
+	EventoSubiuNivel
+	EventoPortalAberto
+	EventoVitoria
+	EventoGameOver
 )
 
 // Evento representa um acontecimento tipado do mundo de jogo, pronto para
