@@ -134,6 +134,14 @@ func (b *BufferCelulas) DefinirCelula(x, y int, runa rune, fg, bg RGB, estilo Es
 	}
 }
 
+// CelulaEm retorna uma copia da celula em (x, y), ou zero-value fora dos limites.
+func (b *BufferCelulas) CelulaEm(x, y int) Celula {
+	if x < 0 || y < 0 || x >= b.largura || y >= b.altura {
+		return Celula{}
+	}
+	return b.celulas[y*b.largura+x]
+}
+
 // EscreverTexto grava texto horizontalmente a partir de (x, y), sanitizando cada runa.
 func (b *BufferCelulas) EscreverTexto(x, y int, texto string, fg, bg RGB, estilo Estilo) {
 	if y < 0 || y >= b.altura {
