@@ -326,3 +326,48 @@ func TestMenuCabeEmViewportMinimo80x24ParaTodas15Combinacoes(t *testing.T) {
 		t.Fatalf("tecla 'a' deveria voltar da etapa 1 para etapa 0")
 	}
 }
+
+func TestTeclasCombateEPocaoDuranteCooldownPasso(t *testing.T) {
+	t0 := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	agora := t0
+
+	app := NovaApp(ConfigApp{
+		FPS:               30,
+		Seed:              42,
+		TrueColor:         true,
+		IniciarExploracao: true,
+		Agora:             func() time.Time { return agora },
+	})
+	app.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	app.Update(MsgTick(agora))
+
+	// Dar 1 passo para ativar CooldownPasso (75ms).
+	agora = agora.Add(33 * time.Millisecond)
+	app.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'s'}})
+	app.Update(MsgTick(agora))
+	if app.Motor().Jogador().CooldownPasso <= 0 {
+		t.Fatalf("esperado CooldownPasso > 0 logo apos dar passo")
+	}
+
+	// Durante CooldownPasso, pressionar '1' deve disparar Habilidade 1 imediatamente no proximo tick!
+	agora = agora.Add(16 * time.Millisecond)
+	app.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'1'}})
+	app.Update(MsgTick(agora))
+	if app.Motor().Jogador().CooldownHabilidades[0] <= 0 {
+		t.Fatalf("habilidade 1 deveria ter sido executada imediatamente mesmo durante CooldownPasso")
+	}
+
+	// Espaco (ataque basico) tambem deve disparar durante CooldownPasso.
+	agora = agora.Add(16 * time.Millisecond)
+	app.Update(tea.KeyMsg{Type: tea.KeySpace})
+	app.Update(MsgTick(agora))
+	if app.Motor().Jogador().CooldownAtaqueBasico <= 0 {
+		t.Fatalf("ataque basico (Espaco) deveria ter sido executado imediatamente")
+	}
+
+	// Tecla 'h' (pocao) traduzida corretamente.
+	acaoH, ok := TraduzirTecla(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'h'}})
+	if !ok || acaoH.Tipo != jogo.AcaoUsarPocao {
+		t.Fatalf("tecla 'h' deveria traduzir para AcaoUsarPocao, obtido (%v, %v)", acaoH, ok)
+	}
+}
