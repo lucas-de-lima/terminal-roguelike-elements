@@ -86,8 +86,8 @@ func TestCompositorFrameSemEmojisEComJogador(t *testing.T) {
 	}
 
 	for _, r := range frame {
-		// Rejeitar faixas comuns de emojis (Miscellaneous Symbols / Dingbats / Emoticons / Supplemental Symbols).
-		if (r >= 0x1F300 && r <= 0x1FAFF) || (r >= 0x2600 && r <= 0x26FF) || (r >= 0x2700 && r <= 0x27BF) {
+		// Rejeitar faixas reais de emojis e variation selector FE0F (preservando glifos 1-col aprovados).
+		if (r >= 0x1F000 && r <= 0x1FAFF) || r == 0xFE0F {
 			t.Fatalf("emoji detectado no grid do compositor: U+%04X", r)
 		}
 	}
