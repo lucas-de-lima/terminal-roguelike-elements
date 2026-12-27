@@ -1,0 +1,43 @@
+gmud_id: gmud-2026-12-27-v1-release
+branch: gmud/gmud-2026-12-27-v1-release
+target_branch: main
+created_at: "2026-12-27T02:34:00Z"
+operator_approved: true
+status: active_promotion
+operator_authorization: "Playtest V1 aprovado pelo operador em 2026-12-26 ('pode commitar tudo e enviar pra main com push'); refino visual adicional de jogador e monstros anotado para próximo checkpoint (V2)."
+triad_verdicts:
+  backlog_specialist: approved
+  development_specialist: verified
+  challenger_specialist: approved
+promoted_stories:
+  - id: US-01
+    source_sha: 326cdbc
+    cherry_pick_sha: 5105519
+  - id: US-02
+    source_sha: 26686eb
+    cherry_pick_sha: a6d6f45
+  - id: US-03
+    source_sha: 181a0e9
+    cherry_pick_sha: f9e9c00
+  - id: US-04
+    source_sha: 56a17fe
+    cherry_pick_sha: cfe882f
+  - id: US-05
+    source_sha: 059eadf
+    cherry_pick_sha: 66977e9
+  - id: US-06
+    source_sha: d6ac9a7
+    cherry_pick_sha: 1a4da10
+  - id: US-07
+    source_sha: 18f6354
+    cherry_pick_sha: e687749
+  - id: US-08
+    source_sha: a6f1efb
+    cherry_pick_sha: b056697
+tech_debt_open_low: 8
+low_debt_cap: 10
+supply_chain_advisories: unverified_offline
+next_checkpoint_notes:
+  - "Refinar visual/identidade do jogador e dos monstros (anotado pelo operador no playtest V1)."
+  - "Executar chore/tech-debt-sweep (8/10 LOW abertos) na abertura da V2."
+  - "Explorar mundo aberto por bioma com entradas opcionais de masmorras de alto risco/recompensa (V2)."

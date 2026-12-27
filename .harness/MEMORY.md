@@ -1,8 +1,11 @@
 # Project Memory — `terminal-roguelike-elements`
 
-- **Status:** Onboarding concluído (`onboarding_status: completed`, `work_mode: delivery`).
+- **Status:** **V1 promovida para `main` via GMUD (`gmud-2026-12-27-v1-release`)** (`US-01`..`US-08`, `delivery_layer: production_ready` para distribuição local em binário único).
 - **Identidade:** `working_title: terminal-roguelike-elements` (`project_name_status: provisional`), `docs_language: pt-BR`, `code_language: pt-BR`.
-- **Visão V1:** Action-Roguelike de Exploração Elemental em Tempo Real sobre Grid Discreto em 1 binário Go executável zero-instalação, com TrueColor 24-bit + Unicode padrão (`80×24` mínimo), 30 FPS garantidos (60 FPS stretch), shimmer estilo `ultrathink`, iluminação radial, partículas Braille (com fallback geométrico), *screen shake*/*hitstop*, 3 biomas sem repetição, matriz composicional 3×5 e run completa de 3 andares até o Boss Final.
-- **Arquitetura (`full_local`):** `main.go` fino + 3 pacotes (`internal/jogo`, `internal/render`, `internal/tui`); `CellBuffer` 2D com compressão SGR intra-frame (`< 2ms/frame`, `< 30 KB/frame`); `lipgloss` restrito a telas/modais pausados; buffer de input 1-slot (*last-wins*, ~120ms); RNG determinístico (`math/rand/v2`).
-- **Segurança Shift-Left:** Offline single-player (zero PII/rede/disco na V1); 5 critérios `AC-SEC-01..05` em `.harness/SECURITY-BASELINE.md`; gatilho `T2` para futuro SSH (`wish`)/save/mods.
-- **Backlog V1:** 7 fatias verticais (`US-01`..`US-07`) em `BACKLOG.md`.
+- **Arquitetura (`full_local`):** `main.go` fino + 3 pacotes (`internal/jogo`, `internal/render`, `internal/tui`); `CellBuffer` 2D com compressão SGR intra-frame (`~0.11 ms/frame`, `~20.1 KB/frame` em `120×40`); `lipgloss` restrito a telas/modais pausados (com *input lockout* de `450ms`); buffer de input 1-slot (*last-wins*, `120ms`); RNG determinístico (`math/rand/v2` PCG).
+- **Segurança Shift-Left & Shift-Right:** Offline single-player (zero PII/rede/disco verificado via AST); `AC-SEC-01..05` aprovados; `govulncheck` marcado como `unverified_offline`; gatilho `T2` para futuro SSH (`wish`)/save/mods.
+- **Dívida Técnica:** `8/10` itens `LOW` abertos em `.harness/TECH-DEBT.md` (`TD-004`, `TD-006`, `TD-009` resolvidos).
+- **Próximo Checkpoint (V2):**
+  1. Refinar ainda mais o visual/personalização do jogador e dos monstros (feedback explícito do operador no playtest V1).
+  2. Rodar `chore/tech-debt-sweep` antes de abrir novas histórias (`8/10` `LOW` abertos).
+  3. Planejar V2 (~30% Visual / ~70% Gameplay): kits exclusivos, sinergias, mundo aberto por bioma com masmorras opcionais de alto risco/recompensa, áudio opcional e escolha do nome oficial.
