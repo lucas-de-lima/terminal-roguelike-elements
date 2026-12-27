@@ -124,9 +124,10 @@ func TestE2EJornadaCompletaV1AntiMojibakeELargura(t *testing.T) {
 		agora = agora.Add(100 * time.Millisecond)
 		app.Update(MsgTick(agora))
 
-		// Resolver eventuais modais Level Up / Marco em 80x24.
+		// Resolver eventuais modais Level Up / Marco em 80x24 respeitando lockout de 450ms.
 		for app.Motor().Estado() == jogo.EstadoLevelUp || app.Motor().Estado() == jogo.EstadoMarco {
 			verificarTelaLimpa(t, "ModalLevelUpOuMarco", app.View(), LarguraMinima, AlturaMinima, true)
+			avancarLockoutModal(app, &agora)
 			app.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'1'}})
 		}
 
@@ -145,6 +146,7 @@ func TestE2EJornadaCompletaV1AntiMojibakeELargura(t *testing.T) {
 				app.Motor().Avancar(100*time.Millisecond, jogo.Acao{Tipo: acao})
 				for app.Motor().Estado() == jogo.EstadoLevelUp || app.Motor().Estado() == jogo.EstadoMarco {
 					verificarTelaLimpa(t, "ModalLevelUpBau", app.View(), LarguraMinima, AlturaMinima, true)
+					avancarLockoutModal(app, &agora)
 					app.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'1'}})
 				}
 				if app.Motor().Estado() == jogo.EstadoLoja {
@@ -154,6 +156,7 @@ func TestE2EJornadaCompletaV1AntiMojibakeELargura(t *testing.T) {
 			if app.Motor().Estado() != jogo.EstadoLoja {
 				t.Fatalf("andar %d: esperado EstadoLoja ao entrar no portal", andar)
 			}
+			avancarLockoutModal(app, &agora)
 			app.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'1'}})
 			verificarTelaLimpa(t, "EstadoLoja", app.View(), LarguraMinima, AlturaMinima, true)
 			app.Update(tea.KeyMsg{Type: tea.KeyEsc})
@@ -166,7 +169,8 @@ func TestE2EJornadaCompletaV1AntiMojibakeELargura(t *testing.T) {
 	}
 	verificarTelaLimpa(t, "EstadoVitoria", app.View(), LarguraMinima, AlturaMinima, true)
 
-	// Reiniciar com Enter -> volta limpo para EstadoMenu.
+	// Reiniciar com Enter apos lockout -> volta limpo para EstadoMenu.
+	avancarLockoutModal(app, &agora)
 	app.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	if app.Motor().Estado() != jogo.EstadoMenu {
 		t.Fatalf("Enter em EstadoVitoria deveria reiniciar run limpa em EstadoMenu")

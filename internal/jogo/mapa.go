@@ -103,7 +103,7 @@ func (m *Mapa) CelulaEm(x, y int) TipoCelula {
 // Caminhavel informa se a coordenada pode ser ocupada pelo jogador.
 func (m *Mapa) Caminhavel(x, y int) bool {
 	switch m.CelulaEm(x, y) {
-	case CelulaChao, CelulaPerigo, CelulaBau, CelulaPortal:
+	case CelulaChao, CelulaPerigo, CelulaBau, CelulaPortal, CelulaCristal:
 		return true
 	default:
 		return false
@@ -293,13 +293,13 @@ func GerarMapa(rng *rand.Rand, bioma Bioma, andar, largura, altura int) Mapa {
 }
 
 func gerarSalas(m *Mapa, rng *rand.Rand) []sala {
-	salas := make([]sala, 0, 10)
-	maxTentativas := 70
-	alvoSalas := 9
+	salas := make([]sala, 0, 9)
+	maxTentativas := 80
+	alvoSalas := 8
 
 	for tentativa := 0; tentativa < maxTentativas && len(salas) < alvoSalas; tentativa++ {
-		w := 7 + rng.IntN(8)
-		h := 5 + rng.IntN(5)
+		w := 9 + rng.IntN(7) // 9..15 colunas
+		h := 7 + rng.IntN(5) // 7..11 linhas
 		if m.Largura <= w+2 || m.Altura <= h+2 {
 			continue
 		}
@@ -364,9 +364,6 @@ func escavarLinhaH(m *Mapa, x1, x2, y int) {
 	}
 	for x := x1; x <= x2; x++ {
 		m.definirCelulaSegura(x, y, CelulaChao)
-		if y+1 < m.Altura-1 {
-			m.definirCelulaSegura(x, y+1, CelulaChao)
-		}
 	}
 }
 
@@ -376,44 +373,52 @@ func escavarLinhaV(m *Mapa, y1, y2, x int) {
 	}
 	for y := y1; y <= y2; y++ {
 		m.definirCelulaSegura(x, y, CelulaChao)
-		if x+1 < m.Largura-1 {
-			m.definirCelulaSegura(x+1, y, CelulaChao)
-		}
 	}
 }
 
 func decorarBioma(m *Mapa, salas []sala, rng *rand.Rand) {
 	for _, s := range salas {
-		// Zonas vivas de perigo (lava, miasma ou gelo/agua) nas bordas internas das salas.
-		qtdPerigos := 2 + rng.IntN(4)
-		for i := 0; i < qtdPerigos; i++ {
-			px := s.x + 1 + rng.IntN(maxInt(1, s.w-2))
-			py := s.y + 1 + rng.IntN(maxInt(1, s.h-2))
-			if m.pontoReservado(px, py) {
-				continue
+		// Pocas coesas (clusters 3x2..5x3) de perigo vivo (lava/miasma/gelo) com margem caminhavel nas bordas.
+		if s.w >= 7 && s.h >= 5 {
+			pw := 3 + rng.IntN(3)
+			ph := 2 + rng.IntN(2)
+			if pw > s.w-4 {
+				pw = maxInt(2, s.w-4)
 			}
-			m.definirCelulaSegura(px, py, CelulaPerigo)
+			if ph > s.h-4 {
+				ph = maxInt(2, s.h-4)
+			}
+			px0 := s.x + 2 + rng.IntN(maxInt(1, s.w-pw-3))
+			py0 := s.y + 2 + rng.IntN(maxInt(1, s.h-ph-3))
+			for dy := 0; dy < ph; dy++ {
+				for dx := 0; dx < pw; dx++ {
+					px, py := px0+dx, py0+dy
+					if m.pontoReservado(px, py) {
+						continue
+					}
+					m.definirCelulaSegura(px, py, CelulaPerigo)
+				}
+			}
 		}
 
-		// Cristais ou fungos brilhantes (shimmer ultrathink).
+		// Cristais ou fungos coletaveis (shimmer ultrathink, caminhaveis).
 		qtdCristais := 1 + rng.IntN(3)
 		for i := 0; i < qtdCristais; i++ {
-			cx := s.x + rng.IntN(s.w)
-			cy := s.y + rng.IntN(s.h)
+			cx := s.x + 1 + rng.IntN(maxInt(1, s.w-2))
+			cy := s.y + 1 + rng.IntN(maxInt(1, s.h-2))
 			if m.pontoReservado(cx, cy) {
 				continue
 			}
-			// Evitar bloquear entradas de corredor nas extremidades estreitas.
 			if m.CelulaEm(cx, cy) == CelulaChao {
 				m.definirCelulaSegura(cx, cy, CelulaCristal)
 			}
 		}
 
-		// Pilares/obstaculos ocasionais.
-		if s.w >= 9 && s.h >= 6 {
+		// Pilares/obstaculos ocasionais preservando passagem livre.
+		if s.w >= 10 && s.h >= 7 {
 			ox := s.x + 2 + rng.IntN(s.w-4)
 			oy := s.y + 2 + rng.IntN(s.h-4)
-			if !m.pontoReservado(ox, oy) {
+			if !m.pontoReservado(ox, oy) && m.CelulaEm(ox, oy) == CelulaChao {
 				m.definirCelulaSegura(ox, oy, CelulaObstaculo)
 			}
 		}

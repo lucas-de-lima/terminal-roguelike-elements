@@ -140,3 +140,28 @@ US-01 (Higiene + Walking Skeleton 30 FPS + CellBuffer)
   - Benchmarks: `go test -bench=BenchmarkRenderFrame -benchmem ./internal/render`.
   - E2E/Snapshot TUI: `go test -v ./internal/tui`.
   - Suite completa + verificação de build/checksums via `.harness/runner.mjs`.
+
+---
+
+## US-08 — Polimento de Playtest V1: Bússola Dinâmica, Cristais Coletáveis, Identidade Visual, Lockout de Modais, Perigos & Salas
+- **Tier:** `T1`
+- **Dependências:** `US-07`
+- **Origem:** Feedback direto do playtest do operador na V1 (`homolog`)
+- **Objetivo de Valor:** Corrigir o bug da bússola do Boss, tornar cristais coletáveis (XP + ouro), dar identidade visual marcante a jogador/criaturas/Bosses (incluindo Bosses multi-célula `3×2` + barra de vida dedicada), impedir seleção acidental em modais via *input lockout*, tornar pisos de perigo punitivos com DoT residual, ampliar moderadamente as salas com poças coesas de perigo e mitigar a sensação de atraso de *key-repeat* no movimento.
+- **Critérios de Aceitação:**
+  - `AC-08.1` (Bússola Dinâmica do Boss): `Compositor` rastreia em tempo real a coordenada atual `(in.X, in.Y)` do `TierBoss` vivo em `motor.Inimigos()` (com fallback para `mapa.BossPonto` se necessário), atualizando seta e distância conforme o Boss se move; após derrota, alterna para o Portal (`◈`).
+  - `AC-08.2` (Cristais Coletáveis): `CelulaCristal` (`◆`/`✦`) passa a ser caminhável e coletável ao pisar (converte para `CelulaChao`, concede **XP + ouro** e emite `EventoCristalColetado` com explosão de partículas brilhantes e texto flutuante), mantendo paredes (`█`) e pilares/obstáculos (`▓`) sólidos.
+  - `AC-08.3` (Identidade Visual sem Emojis):
+    - Jogador exibido com glifo icônico por classe (ex.: Guerreiro `⛨`/`▲`, Mago `✦`/`❖`, Ladino `◈`/`▸`) + indicador sutil de direção + aura elemental;
+    - Inimigos comuns e Mini-Bosses com silhuetas Unicode distintas por bioma/tier (saindo das letras genéricas `e`/`M`);
+    - **Bosses multi-célula (`3×2` ou `2×2` em blocos `▀▄█` + olhos brilhantes + shimmer)** no grid + **barra de vida dedicada do Boss** no topo quando ele estiver visível no campo de visão;
+    - Textura sutil de piso (`·`, `,`, `˙`) e baús estilizados (`▣`), mantendo 100% glifos de 1 coluna determinística (zero emojis).
+  - `AC-08.4` (*Input Lockout* em Modais): ao abrir `EstadoLevelUp`, `EstadoMarco`, `EstadoLoja`, `EstadoVitoria` ou `EstadoGameOver`, aplicar trava de entrada de **`~450ms`** ignorando teclas de confirmação acidental; em `EstadoLevelUp` e `EstadoMarco`, remover `Espaço` como confirmação direta (usar `Enter` ou `1–3` após a trava) para evitar seleção acidental durante combate frenético.
+  - `AC-08.5` (Piso de Perigo Punitivo + DoT Residual): pisar em `CelulaPerigo` aplica **dano imediato** (com janela curta de proteção entre ticks ~450–500ms) **+** aplica **DoT curto residual** (~1.5s, 2–3 ticks adicionais de queimadura/miasma/gelo com partículas e dano flutuante mesmo após sair do tile).
+  - `AC-08.6` (Salas Maiores + Poças Coesas): manter corredores estreitos de masmorra, ampliar moderadamente as dimensões das salas e gerar **poças coesas** de `CelulaPerigo` (clusters contíguos em vez de tiles isolados espalhados), preservando margem de manobra e 100% conectividade Flood-Fill.
+  - `AC-08.7` (Resposta de Movimento & Orçamento): melhorar a fluidez/responsividade de movimento respeitando limites de terminal e `CGO_ENABLED=0` (sem "efeito patinação" FIFO e mantendo `BenchmarkRenderFrame` `< 2ms/frame` e `< 30 KB/frame`), documentando com transparência qualquer limite residual de *key-repeat* do SO.
+- **Testes Obrigatórios:**
+  - Unitários `internal/jogo`: coleta de `CelulaCristal` (XP + ouro + anti-double-collect), dano imediato ao pisar em `CelulaPerigo` + ticks de DoT residual após sair do tile, salas com poças coesas + Flood-Fill 100% alcançável.
+  - Unitários `internal/render`: bússola acompanha movimento dinâmico do `TierBoss` vivo, renderização de Boss multi-célula + barra de HP dedicada quando visível, zero emojis / 1-coluna, `TestOrcamentoBytesPorFrameConPTY` (`< 30 KB/frame`) e `BenchmarkRenderFrame` (`< 2 ms/frame`).
+  - Unitários `internal/tui`: *input lockout* de ~450ms bloqueando seleção imediata ao abrir `EstadoLevelUp`/`EstadoMarco`/`EstadoLoja`/`EstadoVitoria`/`EstadoGameOver` e liberando após o intervalo; `Espaço` não confirma acidentalmente em `EstadoLevelUp`/`EstadoMarco`.
+  - Gate local: `go vet ./...`, `go test -v ./...`, `go build ./...`, recompilação de release em `dist/` + `SHA256SUMS.txt`.

@@ -81,8 +81,8 @@ func TestCompositorFrameSemEmojisEComJogador(t *testing.T) {
 		t.Fatalf("esperadas 24 linhas no frame, obtidas %d", len(linhas))
 	}
 
-	if !strings.Contains(frame, "@") {
-		t.Fatalf("frame deveria conter o glifo do jogador '@'")
+	if !strings.Contains(frame, "▲") {
+		t.Fatalf("frame deveria conter o glifo iconico do jogador Guerreiro '▲'")
 	}
 
 	for _, r := range frame {
