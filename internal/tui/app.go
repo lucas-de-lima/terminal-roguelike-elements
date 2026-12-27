@@ -199,9 +199,17 @@ func (a *App) View() string {
 }
 
 func (a *App) renderizarAvisoViewport() string {
+	larguraMax := a.largura - 4
+	if larguraMax < 20 {
+		larguraMax = 20
+	}
+	if larguraMax > 66 {
+		larguraMax = 66
+	}
 	estiloCaixa := lipgloss.NewStyle().
 		Border(lipgloss.RoundedBorder()).
-		Padding(1, 2).
+		Padding(0, 1).
+		Width(larguraMax).
 		Foreground(lipgloss.Color("229")).
 		BorderForeground(lipgloss.Color("208"))
 
@@ -213,16 +221,28 @@ func (a *App) renderizarAvisoViewport() string {
 }
 
 func (a *App) renderizarAvisoTerminalLegado() string {
+	larguraMax := a.largura - 6
+	if larguraMax < 50 {
+		larguraMax = 50
+	}
+	if larguraMax > 72 {
+		larguraMax = 72
+	}
 	estiloCaixa := lipgloss.NewStyle().
 		Border(lipgloss.RoundedBorder()).
 		Padding(1, 2).
+		Width(larguraMax).
 		Foreground(lipgloss.Color("252")).
 		BorderForeground(lipgloss.Color("39"))
 
 	texto := "Aviso: terminal sem suporte TrueColor 24-bit detectado.\n" +
-		"Para a melhor experiencia visual, use Windows Terminal, iTerm2, Kitty, WezTerm, Alacritty ou VS Code.\n\n" +
-		"Pressione Enter ou Espaco para continuar mesmo assim, ou Q para sair."
-	return estiloCaixa.Render(texto)
+		"Recomendado: Windows Terminal, iTerm2, Kitty, WezTerm, Alacritty ou VS Code.\n\n" +
+		"Pressione Enter ou Espaço para continuar mesmo assim, ou Q para sair."
+	caixa := estiloCaixa.Render(texto)
+	if a.largura > 0 && a.altura > 0 {
+		return lipgloss.Place(a.largura, a.altura, lipgloss.Center, lipgloss.Center, caixa)
+	}
+	return caixa
 }
 
 // LarguraAtual retorna a largura efetiva atual (apos clamp).

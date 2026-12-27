@@ -136,3 +136,32 @@ func TestModoFallbackGeometricoSemBraille(t *testing.T) {
 		t.Fatalf("esperados glifos geometricos de fallback no frame")
 	}
 }
+
+func TestOrcamentoBytesPorFrameConPTY(t *testing.T) {
+	motor := jogo.NovaRun(jogo.ConfigRun{Seed: 42, Classe: jogo.ClasseMago, Elemento: jogo.ElementoRaio})
+	comp := NovoCompositor(120, 40)
+	j := motor.Jogador()
+
+	comp.ProcessarEventos([]jogo.Evento{
+		{Tipo: jogo.EventoAtaqueExecutado, OrigemX: j.X, OrigemY: j.Y, X: j.X + 3, Y: j.Y, Elemento: jogo.ElementoRaio},
+		{Tipo: jogo.EventoDanoCausado, X: j.X + 2, Y: j.Y, Valor: 48, Critico: true, MultiplicadorElem: 1.30, Elemento: jogo.ElementoRaio},
+		{Tipo: jogo.EventoInimigoAbatido, X: j.X + 2, Y: j.Y, Elemento: jogo.ElementoTerra},
+		{Tipo: jogo.EventoCura, X: j.X, Y: j.Y, Valor: 35, Elemento: jogo.ElementoAgua},
+	})
+
+	frame := comp.ComporFrame(motor, 120, 40, 30, 250*time.Millisecond)
+	const limiteBytes = 30 * 1024
+	if len(frame) >= limiteBytes {
+		t.Fatalf("orcamento ConPTY violado em 120x40: %d bytes >= %d bytes", len(frame), limiteBytes)
+	}
+
+	linhas := strings.Split(frame, "\n")
+	if len(linhas) != 40 {
+		t.Fatalf("esperadas 40 linhas no frame 120x40, obtidas %d", len(linhas))
+	}
+	for i, linha := range linhas {
+		if !strings.HasSuffix(linha, "\x1b[0m") {
+			t.Fatalf("linha %d do frame 120x40 nao termina com \\x1b[0m", i)
+		}
+	}
+}
