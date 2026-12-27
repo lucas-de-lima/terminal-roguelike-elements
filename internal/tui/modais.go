@@ -57,7 +57,7 @@ func (c *ControladorModais) ProcessarTecla(motor *jogo.Motor, msg tea.KeyMsg) (r
 		case "3":
 			motor.AplicarMelhoria(2)
 			c.cursor = 0
-		case "enter", " ":
+		case "enter":
 			motor.AplicarMelhoria(c.cursor)
 			c.cursor = 0
 		}
@@ -105,8 +105,17 @@ func (c *ControladorModais) Renderizar(motor *jogo.Motor, largura, altura int, t
 	return c.RenderizarParaEstado(motor, motor.Estado(), largura, altura, tempoSeg)
 }
 
+// RenderizarComBloqueio compoe o modal sinalizando brevemente o periodo de lockout anti-mashing.
+func (c *ControladorModais) RenderizarComBloqueio(motor *jogo.Motor, largura, altura int, tempoSeg float64, bloqueado bool) string {
+	return c.renderizarEstado(motor, motor.Estado(), largura, altura, tempoSeg, bloqueado)
+}
+
 // RenderizarParaEstado compoe o modal especificado garantindo ajuste estrito em >= 80x24.
 func (c *ControladorModais) RenderizarParaEstado(motor *jogo.Motor, est jogo.EstadoJogo, largura, altura int, tempoSeg float64) string {
+	return c.renderizarEstado(motor, est, largura, altura, tempoSeg, false)
+}
+
+func (c *ControladorModais) renderizarEstado(motor *jogo.Motor, est jogo.EstadoJogo, largura, altura int, tempoSeg float64, bloqueado bool) string {
 	j := motor.Jogador()
 	larguraCaixa := largura - 8
 	if larguraCaixa < 54 {
@@ -216,6 +225,9 @@ func (c *ControladorModais) RenderizarParaEstado(motor *jogo.Motor, est jogo.Est
 		Width(larguraCaixa).
 		Render(strings.Join(linhas, "\n"))
 
+	if bloqueado {
+		rodape = "Aguarde um instante... (proteção contra clique acidental)"
+	}
 	rod := lipgloss.NewStyle().Foreground(lipgloss.Color("245")).Render(rodape)
 
 	var bloco string

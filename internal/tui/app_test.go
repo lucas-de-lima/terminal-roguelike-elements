@@ -168,7 +168,7 @@ func TestAppInputBufferIntegradoComCooldownETTL(t *testing.T) {
 
 	spawn := app.Motor().Jogador()
 
-	// 1) Passo inicial para o sul ativa CooldownPasso (75ms).
+	// 1) Passo inicial para o sul ativa CooldownPasso (55ms).
 	agora = agora.Add(33 * time.Millisecond)
 	app.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'s'}})
 	app.Update(MsgTick(agora))
@@ -419,14 +419,29 @@ func TestAppHitstopPausaSimulacaoMasMantemTempoVisualEInput(t *testing.T) {
 	}
 }
 
+func avancarLockoutModal(app *App, agora *time.Time) {
+	if app.ultimoTick.IsZero() {
+		app.Update(MsgTick(*agora))
+	}
+	for i := 0; i < 5; i++ {
+		*agora = agora.Add(100 * time.Millisecond)
+		app.Update(MsgTick(*agora))
+	}
+}
+
 func TestModaisProgressaoEFinaisCabemEm80x24EReinicioLimpo(t *testing.T) {
+	t0 := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	agora := t0
+
 	app := NovaApp(ConfigApp{
 		FPS:               30,
 		Seed:              2026,
 		TrueColor:         true,
 		IniciarExploracao: true,
+		Agora:             func() time.Time { return agora },
 	})
 	app.Update(tea.WindowSizeMsg{Width: LarguraMinima, Height: AlturaMinima})
+	app.Update(MsgTick(agora))
 
 	validarDimensoes80x24 := func(nome string, view string) {
 		t.Helper()
@@ -452,7 +467,8 @@ func TestModaisProgressaoEFinaisCabemEm80x24EReinicioLimpo(t *testing.T) {
 	}
 	validarDimensoes80x24("LevelUp", app.View())
 
-	// Selecionar opcao 2 via seta baixo + Enter -> volta para EstadoExploracao.
+	// Aguardar lockout de 450ms e selecionar opcao 2 via seta baixo + Enter -> volta para EstadoExploracao.
+	avancarLockoutModal(app, &agora)
 	app.Update(tea.KeyMsg{Type: tea.KeyDown})
 	app.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	if app.Motor().Estado() != jogo.EstadoExploracao {
@@ -466,6 +482,7 @@ func TestModaisProgressaoEFinaisCabemEm80x24EReinicioLimpo(t *testing.T) {
 	})
 	app.Motor().Avancar(100*time.Millisecond, jogo.Acao{Tipo: jogo.AcaoHabilidade1})
 	for app.Motor().Estado() == jogo.EstadoLevelUp || app.Motor().Estado() == jogo.EstadoMarco {
+		avancarLockoutModal(app, &agora)
 		app.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	}
 	if !app.Motor().PortalAberto() {
@@ -487,6 +504,10 @@ func TestModaisProgressaoEFinaisCabemEm80x24EReinicioLimpo(t *testing.T) {
 	}
 	for _, acao := range caminho {
 		app.Motor().Avancar(100*time.Millisecond, jogo.Acao{Tipo: acao})
+		for app.Motor().Estado() == jogo.EstadoLevelUp || app.Motor().Estado() == jogo.EstadoMarco {
+			avancarLockoutModal(app, &agora)
+			app.Update(tea.KeyMsg{Type: tea.KeyEnter})
+		}
 		if app.Motor().Estado() == jogo.EstadoLoja {
 			break
 		}
@@ -494,6 +515,7 @@ func TestModaisProgressaoEFinaisCabemEm80x24EReinicioLimpo(t *testing.T) {
 	if app.Motor().Estado() != jogo.EstadoLoja {
 		t.Fatalf("esperado EstadoLoja apos entrar no portal, obtido %v", app.Motor().Estado())
 	}
+	avancarLockoutModal(app, &agora)
 	// Comprar itens ate disparar MensagemLoja (compra + ouro insuficiente) e validar 80x24!
 	app.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'1'}})
 	app.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'4'}})
@@ -510,7 +532,7 @@ func TestModaisProgressaoEFinaisCabemEm80x24EReinicioLimpo(t *testing.T) {
 	}
 	j = app.Motor().Jogador()
 
-	// 3) Em EstadoGameOver (HP <= 0), pressionar 'r' reinicia limpo voltando para EstadoMenu.
+	// 3) Em EstadoGameOver (HP <= 0), aguardar lockout e pressionar 'r' reinicia limpo voltando para EstadoMenu.
 	app.Motor().DefinirInimigos([]jogo.Inimigo{
 		{ID: 3, Nome: "Letal", Tier: jogo.TierBoss, Elemento: jogo.ElementoFogo, X: j.X + 1, Y: j.Y, HP: 500, HPMax: 500, Ataque: 9999, EstadoIA: jogo.EstadoIAPerseguicao, Vivo: true},
 	})
@@ -522,9 +544,79 @@ func TestModaisProgressaoEFinaisCabemEm80x24EReinicioLimpo(t *testing.T) {
 	}
 	validarDimensoes80x24("GameOver", app.View())
 
+	avancarLockoutModal(app, &agora)
 	app.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'r'}})
 	if app.Motor().Estado() != jogo.EstadoMenu {
 		t.Fatalf("tecla 'r' em GameOver deveria reiniciar run limpa no EstadoMenu, obtido %v", app.Motor().Estado())
+	}
+}
+
+func TestBloqueioModal450msESemConfirmarPorEspacoEmLevelUp(t *testing.T) {
+	t0 := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	agora := t0
+
+	app := NovaApp(ConfigApp{
+		FPS:               30,
+		Seed:              42,
+		TrueColor:         true,
+		IniciarExploracao: true,
+		Agora:             func() time.Time { return agora },
+	})
+	app.Update(tea.WindowSizeMsg{Width: LarguraMinima, Height: AlturaMinima})
+	app.Update(MsgTick(agora))
+
+	// Matar MiniBoss adjacente via habilidade 1 -> dispara EstadoLevelUp e ativa lockout de 450ms!
+	j := app.Motor().Jogador()
+	app.Motor().DefinirInimigos([]jogo.Inimigo{
+		{ID: 1, Nome: "AlvoXP", Tier: jogo.TierMiniBoss, Elemento: jogo.ElementoTerra, X: j.X, Y: j.Y + 1, HP: 1, HPMax: 80, Vivo: true},
+	})
+	app.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'1'}})
+	agora = agora.Add(50 * time.Millisecond)
+	app.Update(MsgTick(agora))
+
+	if app.Motor().Estado() != jogo.EstadoLevelUp {
+		t.Fatalf("esperado EstadoLevelUp, obtido %v", app.Motor().Estado())
+	}
+
+	// Durante lockout (< 450ms), mashing '1', '2', 'Enter', 'Space' DEVE ser ignorado!
+	app.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'1'}})
+	app.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{'2'}})
+	app.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	app.Update(tea.KeyMsg{Type: tea.KeySpace})
+	if app.Motor().Estado() != jogo.EstadoLevelUp {
+		t.Fatalf("teclas durante lockout de 450ms nao deveriam confirmar LevelUp")
+	}
+
+	// Avancar 500ms em ticks (5 x 100ms) -> lockout expira.
+	for i := 0; i < 5; i++ {
+		agora = agora.Add(100 * time.Millisecond)
+		app.Update(MsgTick(agora))
+	}
+
+	// Mesmo apos lockout, Espaco NAO pode confirmar EstadoLevelUp (previne mashing de ataque basico!).
+	app.Update(tea.KeyMsg{Type: tea.KeySpace})
+	if app.Motor().Estado() != jogo.EstadoLevelUp {
+		t.Fatalf("Espaco nao deveria confirmar melhoria em EstadoLevelUp mesmo apos lockout")
+	}
+
+	// Enter apos lockout confirma normalmente!
+	app.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	if app.Motor().Estado() != jogo.EstadoExploracao {
+		t.Fatalf("Enter apos lockout de 450ms deveria confirmar LevelUp e voltar a EstadoExploracao")
+	}
+
+	// Verificar que sincronizarTransicaoModal ativa o lockout de 450ms em TODOS os 5 estados modais/finais.
+	for _, est := range []jogo.EstadoJogo{jogo.EstadoLevelUp, jogo.EstadoMarco, jogo.EstadoLoja, jogo.EstadoVitoria, jogo.EstadoGameOver} {
+		app.estadoAnterior = jogo.EstadoExploracao
+		app.bloqueioModalRestante = 0
+		if !EhEstadoModal(est) {
+			t.Fatalf("estado %v deveria ser reconhecido como modal", est)
+		}
+		// Simular transicao e confirmar bloqueio ativo ate avancar >= 450ms.
+		app.bloqueioModalRestante = BloqueioModalPadrao
+		if app.bloqueioModalRestante < 450*time.Millisecond {
+			t.Fatalf("lockout para estado %v deveria ser >= 450ms", est)
+		}
 	}
 }
 

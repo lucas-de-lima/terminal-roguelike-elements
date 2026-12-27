@@ -12,9 +12,10 @@ import (
 )
 
 const (
-	FPSMinimo = 15
-	FPSPadrao = 30
-	FPSMaximo = 60
+	FPSMinimo          = 15
+	FPSPadrao          = 30
+	FPSMaximo          = 60
+	BloqueioModalPadrao = 450 * time.Millisecond
 )
 
 // MsgTick dispara o ciclo 1:1 de simulacao e renderizacao no alvo de FPS.
@@ -42,11 +43,13 @@ type App struct {
 	ultimoTick          time.Time
 	tempoVisual         time.Duration
 	agora               func() time.Time
-	largura             int
-	altura              int
-	viewportPequeno     bool
-	avisoTerminalLegado bool
-	encerrando          bool
+	largura               int
+	altura                int
+	viewportPequeno       bool
+	avisoTerminalLegado   bool
+	estadoAnterior        jogo.EstadoJogo
+	bloqueioModalRestante time.Duration
+	encerrando            bool
 }
 
 // NovaApp cria um tea.Model configurado para o Walking Skeleton em 30-60 FPS.
@@ -60,11 +63,13 @@ func NovaApp(cfg ConfigApp) *App {
 		agora = time.Now
 	}
 
+	motor := jogo.NovaRun(jogo.ConfigRun{
+		Seed:          cfg.Seed,
+		IniciarNoMenu: !cfg.IniciarExploracao,
+	})
+
 	return &App{
-		motor: jogo.NovaRun(jogo.ConfigRun{
-			Seed:          cfg.Seed,
-			IniciarNoMenu: !cfg.IniciarExploracao,
-		}),
+		motor:               motor,
 		compositor:          render.NovoCompositor(LarguraMinima, AlturaMinima),
 		menu:                NovoMenuCriacao(),
 		modais:              NovoControladorModais(),
@@ -76,6 +81,7 @@ func NovaApp(cfg ConfigApp) *App {
 		largura:             LarguraMinima,
 		altura:              AlturaMinima,
 		avisoTerminalLegado: !cfg.TrueColor,
+		estadoAnterior:      motor.Estado(),
 	}
 }
 
@@ -119,11 +125,16 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			classe, elemento, confirmado := a.menu.ProcessarTecla(m)
 			if confirmado {
 				a.motor.IniciarExploracao(classe, elemento)
+				a.estadoAnterior = a.motor.Estado()
 			}
 			return a, nil
 		}
 
+		a.sincronizarTransicaoModal()
 		if EhEstadoModal(a.motor.Estado()) {
+			if a.bloqueioModalRestante > 0 {
+				return a, nil
+			}
 			if reiniciar := a.modais.ProcessarTecla(a.motor, m); reiniciar {
 				a.motor = jogo.NovaRun(jogo.ConfigRun{
 					Seed:          a.seed,
@@ -132,6 +143,10 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 				a.menu = NovoMenuCriacao()
 				a.modais = NovoControladorModais()
 				a.compositor = render.NovoCompositor(a.largura, a.altura)
+				a.bloqueioModalRestante = 0
+				a.estadoAnterior = a.motor.Estado()
+			} else {
+				a.sincronizarTransicaoModal()
 			}
 			return a, nil
 		}
@@ -158,9 +173,16 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			dt = jogo.DtMaximo
 		}
 
-		// Relogio visual e VFX sempre avancam para manter shimmer/particulas vivos.
+		// Relogio visual, lockout de modal e VFX sempre avancam para manter shimmer/particulas vivos.
 		a.tempoVisual += dt
 		a.compositor.AtualizarVFX(dt)
+		a.sincronizarTransicaoModal()
+		if a.bloqueioModalRestante > 0 {
+			a.bloqueioModalRestante -= dt
+			if a.bloqueioModalRestante < 0 {
+				a.bloqueioModalRestante = 0
+			}
+		}
 
 		if !a.viewportPequeno && !a.avisoTerminalLegado && !a.compositor.HitstopAtivo() {
 			var acao jogo.Acao
@@ -170,6 +192,7 @@ func (a *App) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			}
 			eventos := a.motor.Avancar(dt, acao)
 			a.compositor.ProcessarEventos(eventos)
+			a.sincronizarTransicaoModal()
 		}
 
 		return a, agendarTick(a.intervaloTick)
@@ -193,9 +216,22 @@ func (a *App) View() string {
 		return a.menu.Renderizar(a.largura, a.altura, a.tempoVisual.Seconds())
 	}
 	if EhEstadoModal(a.motor.Estado()) {
-		return a.modais.Renderizar(a.motor, a.largura, a.altura, a.tempoVisual.Seconds())
+		return a.modais.RenderizarComBloqueio(a.motor, a.largura, a.altura, a.tempoVisual.Seconds(), a.bloqueioModalRestante > 0)
 	}
 	return a.compositor.ComporFrame(a.motor, a.largura, a.altura, a.fps, a.tempoVisual)
+}
+
+func (a *App) sincronizarTransicaoModal() {
+	atual := a.motor.Estado()
+	if atual != a.estadoAnterior {
+		if EhEstadoModal(atual) {
+			a.bloqueioModalRestante = BloqueioModalPadrao
+			a.input.Consumir(a.agora())
+		} else {
+			a.bloqueioModalRestante = 0
+		}
+		a.estadoAnterior = atual
+	}
 }
 
 func (a *App) renderizarAvisoViewport() string {

@@ -5,6 +5,7 @@ import "time"
 const (
 	XPInicialProximoNivel = 50
 	IncrementoXPNivel     = 35
+	XPCristal             = 15
 )
 
 // OpcaoMelhoria representa uma escolha de melhoria em EstadoLevelUp ou EstadoMarco.
@@ -128,6 +129,27 @@ func (m *Motor) coletarBauSePresente() {
 
 	m.eventosTick = append(m.eventosTick, Evento{
 		Tipo:     EventoBauAberto,
+		X:        m.jogador.X,
+		Y:        m.jogador.Y,
+		Valor:    ouroGanho,
+		Elemento: m.jogador.Elemento,
+	})
+
+	m.verificarLevelUp()
+}
+
+func (m *Motor) coletarCristalSePresente() {
+	if m.mapa.CelulaEm(m.jogador.X, m.jogador.Y) != CelulaCristal {
+		return
+	}
+	m.mapa.definirCelulaSegura(m.jogador.X, m.jogador.Y, CelulaChao)
+
+	ouroGanho := 8 + m.rng.IntN(7)
+	m.jogador.Ouro += ouroGanho
+	m.jogador.XP += XPCristal
+
+	m.eventosTick = append(m.eventosTick, Evento{
+		Tipo:     EventoCristalColetado,
 		X:        m.jogador.X,
 		Y:        m.jogador.Y,
 		Valor:    ouroGanho,
