@@ -16,6 +16,7 @@ const (
 	EventoTelegrafia
 	EventoDanoPerigo
 	EventoBauAberto
+	EventoCristalColetado
 	EventoSubiuNivel
 	EventoPortalAberto
 	EventoVitoria

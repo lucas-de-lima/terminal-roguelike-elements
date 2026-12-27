@@ -130,7 +130,7 @@ func ObterClasse(id ClasseID) DefinicaoClasse {
 			AtaqueBase:    18,
 			DefesaBase:    6,
 			CriticoBase:   0.15,
-			CooldownPasso: 75 * time.Millisecond,
+			CooldownPasso: 55 * time.Millisecond,
 			AtaqueBasico: Habilidade{
 				Nome:              "Disparo Arcano",
 				Descricao:         "Dispara um projétil concentrado na direção da mira.",
@@ -180,7 +180,7 @@ func ObterClasse(id ClasseID) DefinicaoClasse {
 			AtaqueBase:    16,
 			DefesaBase:    7,
 			CriticoBase:   0.25,
-			CooldownPasso: 60 * time.Millisecond,
+			CooldownPasso: 48 * time.Millisecond,
 			AtaqueBasico: Habilidade{
 				Nome:              "Corte Veloz",
 				Descricao:         "Estocada rápida de curto alcance com alto potencial crítico.",
@@ -230,7 +230,7 @@ func ObterClasse(id ClasseID) DefinicaoClasse {
 			AtaqueBase:    15,
 			DefesaBase:    11,
 			CriticoBase:   0.12,
-			CooldownPasso: 75 * time.Millisecond,
+			CooldownPasso: 55 * time.Millisecond,
 			AtaqueBasico: Habilidade{
 				Nome:              "Golpe de Espada",
 				Descricao:         "Corte firme em arco curto na direção encarada.",

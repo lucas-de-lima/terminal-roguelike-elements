@@ -9,7 +9,7 @@ const (
 	LarguraMapaPadrao   = 80
 	AlturaMapaPadrao    = 40
 	DtMaximo            = 100 * time.Millisecond
-	CooldownPassoPadrao = 75 * time.Millisecond
+	CooldownPassoPadrao = 55 * time.Millisecond
 )
 
 // EstadoJogo representa o estado atual da maquina de estados do jogo.
@@ -91,10 +91,13 @@ type Jogador struct {
 	Pocoes               int
 	Escudo               int
 	TempoEscudo          time.Duration
-	TempoRegenAgua       time.Duration
-	TickRegenAgua        time.Duration
-	TimerPerigo          time.Duration
-	AtaqueBasico         Habilidade
+	TempoRegenAgua        time.Duration
+	TickRegenAgua         time.Duration
+	TimerPerigo           time.Duration
+	CooldownPerigoEntrada time.Duration
+	TempoPerigoResidual   time.Duration
+	TickPerigoResidual    time.Duration
+	AtaqueBasico          Habilidade
 	Habilidades          [3]Habilidade
 }
 
@@ -213,6 +216,10 @@ func (m *Motor) AvancarAndar() bool {
 	m.jogador.CooldownPasso = 0
 	m.jogador.CooldownAtaqueBasico = 0
 	m.jogador.CooldownHabilidades = [3]time.Duration{}
+	m.jogador.TimerPerigo = 0
+	m.jogador.CooldownPerigoEntrada = 0
+	m.jogador.TempoPerigoResidual = 0
+	m.jogador.TickPerigoResidual = 0
 	m.mapa.AtualizarVisibilidade(m.jogador.X, m.jogador.Y, m.raioVisao)
 	return true
 }
@@ -310,6 +317,8 @@ func (m *Motor) aplicarMovimento(tipo TipoAcao) {
 		Y:    novoY,
 	})
 	m.coletarBauSePresente()
+	m.coletarCristalSePresente()
+	m.aplicarPerigoAoEntrar()
 	m.verificarEntradaPortal()
 }
 

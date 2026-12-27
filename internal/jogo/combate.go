@@ -6,9 +6,13 @@ import (
 )
 
 const (
-	IntervaloDanoPerigo = 800 * time.Millisecond
-	DanoBasePerigo      = 6
-	PocoesIniciais      = 3
+	IntervaloDanoPerigo      = 500 * time.Millisecond
+	CooldownEntradaPerigo    = 450 * time.Millisecond
+	DuracaoPerigoResidual    = 1500 * time.Millisecond
+	IntervaloPerigoResidual  = 500 * time.Millisecond
+	DanoBasePerigo           = 7
+	DanoResidualPerigo       = 4
+	PocoesIniciais           = 3
 )
 
 // EhAcaoMovimento informa se o tipo de acao representa deslocamento sujeito a CooldownPasso.
@@ -75,15 +79,52 @@ func (m *Motor) atualizarTimersJogador(dt time.Duration) {
 		}
 	}
 
-	// Dano periodico justo ao permanecer em zona de perigo (lava/miasma/gelo).
+	if m.jogador.CooldownPerigoEntrada > 0 {
+		m.jogador.CooldownPerigoEntrada -= dt
+		if m.jogador.CooldownPerigoEntrada < 0 {
+			m.jogador.CooldownPerigoEntrada = 0
+		}
+	}
+
+	// Dano periodico punitivo ao permanecer em zona de perigo (lava/miasma/gelo).
 	if m.mapa.CelulaEm(m.jogador.X, m.jogador.Y) == CelulaPerigo {
 		m.jogador.TimerPerigo += dt
 		if m.jogador.TimerPerigo >= IntervaloDanoPerigo {
 			m.jogador.TimerPerigo -= IntervaloDanoPerigo
 			m.aplicarDanoNoJogador(DanoBasePerigo, m.elementoDoBioma(), 1.0, EventoDanoPerigo)
+			m.jogador.TempoPerigoResidual = DuracaoPerigoResidual
+			if m.jogador.TickPerigoResidual <= 0 {
+				m.jogador.TickPerigoResidual = IntervaloPerigoResidual
+			}
 		}
 	} else {
 		m.jogador.TimerPerigo = 0
+		// DoT residual breve mesmo apos sair da celula de perigo (AC-08.5).
+		if m.jogador.TempoPerigoResidual > 0 {
+			m.jogador.TempoPerigoResidual -= dt
+			m.jogador.TickPerigoResidual -= dt
+			if m.jogador.TickPerigoResidual <= 0 {
+				m.jogador.TickPerigoResidual = IntervaloPerigoResidual
+				m.aplicarDanoNoJogador(DanoResidualPerigo, m.elementoDoBioma(), 1.0, EventoDanoPerigo)
+			}
+			if m.jogador.TempoPerigoResidual <= 0 {
+				m.jogador.TempoPerigoResidual = 0
+				m.jogador.TickPerigoResidual = 0
+			}
+		}
+	}
+}
+
+func (m *Motor) aplicarPerigoAoEntrar() {
+	if m.mapa.CelulaEm(m.jogador.X, m.jogador.Y) != CelulaPerigo {
+		return
+	}
+	m.jogador.TempoPerigoResidual = DuracaoPerigoResidual
+	m.jogador.TickPerigoResidual = IntervaloPerigoResidual
+	if m.jogador.CooldownPerigoEntrada <= 0 {
+		m.jogador.CooldownPerigoEntrada = CooldownEntradaPerigo
+		m.jogador.TimerPerigo = 0
+		m.aplicarDanoNoJogador(DanoBasePerigo, m.elementoDoBioma(), 1.0, EventoDanoPerigo)
 	}
 }
 
@@ -265,6 +306,8 @@ func (m *Motor) dispararHabilidade(hab Habilidade) {
 		}
 		m.mapa.AtualizarVisibilidade(m.jogador.X, m.jogador.Y, m.raioVisao)
 		m.coletarBauSePresente()
+		m.coletarCristalSePresente()
+		m.aplicarPerigoAoEntrar()
 		m.verificarEntradaPortal()
 		if m.estado != EstadoExploracao {
 			return
